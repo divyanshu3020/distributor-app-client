@@ -262,7 +262,7 @@ class DistributorProfileScreen extends StatelessWidget {
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Authorized evaluation trial active until Nov 30, 2026. Protected under developer commercial rights.',
+                          'Authorized evaluation trial active until Dec 15, 2026. Protected under developer commercial rights.',
                           style: TextStyle(fontSize: 10, color: Color(0xFFB45309)),
                         ),
                       ],

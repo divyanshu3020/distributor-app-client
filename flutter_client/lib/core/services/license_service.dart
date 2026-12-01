@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'supabase_service.dart';
 
 class LicenseService extends ChangeNotifier {
-  // Hardcoded 7-Day Demo Expiry (November 30, 2026)
-  static final DateTime trialExpiryDate = DateTime(2026, 11, 30, 23, 59, 59);
+  // Hardcoded Demo Expiry (December 15, 2026)
+  static final DateTime trialExpiryDate = DateTime(2026, 12, 15, 23, 59, 59);
 
   bool _isLocked = false;
   String _lockReason = '';
@@ -26,7 +26,7 @@ class LicenseService extends ChangeNotifier {
       final now = DateTime.now();
       if (now.isAfter(trialExpiryDate)) {
         _isLocked = true;
-        _lockReason = 'The 7-day evaluation period for this build expired on 30 Nov 2026. '
+        _lockReason = 'The evaluation period for this build expired on 15 Dec 2026. '
             'Please contact the app developer to finalize commercial terms and unlock the production release.';
         _isChecking = false;
         notifyListeners();

@@ -105,7 +105,7 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
                 Icon(Icons.shield_outlined, size: 13, color: Color(0xFFB45309)),
                 SizedBox(width: 6),
                 Text(
-                  'Demo Evaluation Build — Trial access valid until Nov 30, 2026',
+                  'Demo Evaluation Build — Trial access valid until Dec 15, 2026',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
