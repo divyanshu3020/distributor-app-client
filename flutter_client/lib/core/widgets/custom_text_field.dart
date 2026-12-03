@@ -12,6 +12,7 @@ class CustomTextField extends StatelessWidget {
   final void Function(String)? onChanged;
   final int maxLines;
   final bool enabled;
+  final bool readOnly;
 
   const CustomTextField({
     super.key,
@@ -26,6 +27,7 @@ class CustomTextField extends StatelessWidget {
     this.onChanged,
     this.maxLines = 1,
     this.enabled = true,
+    this.readOnly = false,
   });
 
   @override
@@ -48,12 +50,15 @@ class CustomTextField extends StatelessWidget {
           keyboardType: keyboardType,
           maxLines: maxLines,
           enabled: enabled,
+          readOnly: readOnly,
           validator: validator,
           onChanged: onChanged,
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: prefixIcon,
             suffixIcon: suffixIcon,
+            filled: readOnly,
+            fillColor: readOnly ? const Color(0xFFF1F5F9) : null,
           ),
         ),
       ],

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../analytics/screens/admin_analytics_screen.dart';
+import '../../analytics/services/analytics_service.dart';
 import '../../announcements/screens/admin_announcements_screen.dart';
+import '../../announcements/services/announcement_service.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../dispatch_otp/screens/staff_dispatch_screen.dart';
 import '../../inventory/screens/stock_management_screen.dart';
+import '../../inventory/services/inventory_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -33,14 +36,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Super Admin Console'),
+            const Text(
+              'Super Admin Console',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             Text(
-              '${authService.currentProfile?.fullName ?? 'Owner'} • Full Access',
+              '${authService.currentProfile?.fullName ?? 'Owner'} • Full CRUD & Pricing',
               style: const TextStyle(fontSize: 11, color: Colors.white70),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Refresh Data',
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              context.read<InventoryService>().loadProducts();
+              context.read<AnnouncementService>().loadAnnouncements();
+              context.read<AnalyticsService>().loadAnalytics();
+            },
+          ),
           IconButton(
             tooltip: 'Switch User Role (Preview)',
             icon: const Icon(Icons.swap_horiz),
@@ -54,31 +71,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       ),
       body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.inventory_2_outlined),
-            activeIcon: Icon(Icons.inventory_2),
-            label: 'Inventory & Pricing',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.local_shipping_outlined),
-            activeIcon: Icon(Icons.local_shipping),
-            label: 'Dispatch Entry',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.campaign_outlined),
-            activeIcon: Icon(Icons.campaign),
-            label: 'Announcements',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart_outlined),
-            activeIcon: Icon(Icons.bar_chart),
-            label: 'Analytics',
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        ),
+        child: BottomNavigationBar(
+          backgroundColor: Colors.white,
+          selectedItemColor: const Color(0xFF0C831F),
+          unselectedItemColor: const Color(0xFF64748B),
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11),
+          type: BottomNavigationBarType.fixed,
+          elevation: 0,
+          currentIndex: _currentIndex,
+          onTap: (index) => setState(() => _currentIndex = index),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.inventory_2_outlined),
+              activeIcon: Icon(Icons.inventory_2),
+              label: 'Catalog',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.local_shipping_outlined),
+              activeIcon: Icon(Icons.local_shipping),
+              label: 'Dispatch',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.campaign_outlined),
+              activeIcon: Icon(Icons.campaign),
+              label: 'Updates',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bar_chart_outlined),
+              activeIcon: Icon(Icons.bar_chart),
+              label: 'Analytics',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -100,7 +130,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ListTile(
               leading: const Icon(Icons.admin_panel_settings, color: AppTheme.primaryDark),
               title: const Text('Super Admin (Owner)'),
-              subtitle: const Text('Full catalog pricing, base fares, stock & analytics access'),
+              subtitle: const Text('Full catalog CRUD, R2 images, pricing, base fares & analytics'),
               onTap: () {
                 context.read<AuthService>().switchDemoRole('super_admin');
                 Navigator.of(ctx).pop();
@@ -109,7 +139,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ListTile(
               leading: const Icon(Icons.badge_outlined, color: AppTheme.primaryBlue),
               title: const Text('Restricted Staff (Accountant/Marketing)'),
-              subtitle: const Text('Daily stock reconciliation & dispatch details only'),
+              subtitle: const Text('Create products, upload photos, stock & dispatch (No delete/price edits)'),
               onTap: () {
                 context.read<AuthService>().switchDemoRole('staff');
                 Navigator.of(ctx).pop();

@@ -5,6 +5,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/approximate_badge.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/product_image_box.dart';
 import '../../../core/widgets/vehicle_tier_card.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../quotes/models/quotation.dart';
@@ -149,11 +150,27 @@ class CartScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: ProductImageBox(
+                              imageUrl: item.product.imageUrl,
+                              category: item.product.category,
+                              iconSize: 22,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               item.product.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,

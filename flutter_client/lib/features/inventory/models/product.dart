@@ -82,6 +82,7 @@ class Product {
   }
 
   Product copyWith({
+    String? sku,
     String? name,
     String? category,
     String? description,
@@ -94,10 +95,11 @@ class Product {
     int? productionLeadDaysPerBatch,
     bool? isActive,
     String? imageUrl,
+    bool clearImage = false,
   }) {
     return Product(
       id: id,
-      sku: sku,
+      sku: sku ?? this.sku,
       name: name ?? this.name,
       category: category ?? this.category,
       description: description ?? this.description,
@@ -109,7 +111,7 @@ class Product {
       globalQueueCap: globalQueueCap ?? this.globalQueueCap,
       productionLeadDaysPerBatch: productionLeadDaysPerBatch ?? this.productionLeadDaysPerBatch,
       isActive: isActive ?? this.isActive,
-      imageUrl: imageUrl ?? this.imageUrl,
+      imageUrl: clearImage ? null : (imageUrl ?? this.imageUrl),
       createdAt: createdAt,
     );
   }

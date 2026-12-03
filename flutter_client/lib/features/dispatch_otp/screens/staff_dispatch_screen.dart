@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/top_toast.dart';
 import '../services/dispatch_service.dart';
 
 class StaffDispatchScreen extends StatefulWidget {
@@ -126,11 +127,10 @@ class _StaffDispatchScreenState extends State<StaffDispatchScreen> {
                   order['driver_phone'] = phoneController.text.trim();
                   order['vehicle_number'] = vehicleController.text.trim();
                 });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(success ? 'Order ${order['id']} marked as Dispatched!' : 'Dispatch error'),
-                    backgroundColor: success ? AppTheme.successGreen : AppTheme.alertRed,
-                  ),
+                TopToast.show(
+                  context,
+                  message: success ? 'Order ${order['id']} marked as Dispatched!' : 'Dispatch error',
+                  isError: !success,
                 );
               }
             },
@@ -143,77 +143,135 @@ class _StaffDispatchScreenState extends State<StaffDispatchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(
-        title: const Text('Factory Dispatch & Logistics'),
-      ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _mockOrders.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, idx) {
-          final order = _mockOrders[idx];
-          final isDispatched = order['status'] == 'dispatched';
-
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceWhite,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.borderSubtle),
-            ),
-            child: Column(
+    return Container(
+      color: const Color(0xFFF8FAFC),
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Order #${order['id']}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.primaryDark),
-                    ),
-                    StatusBadge(status: order['status']),
-                  ],
-                ),
-                const SizedBox(height: 6),
                 Text(
-                  'Distributor: ${order['distributor']}',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  'Packaging: ${order['packages']} packages (${order['units']} units) • ${order['vehicleTier']}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                ),
-                if (isDispatched) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Vehicle: ${order['vehicle_number']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                        Text('Driver: ${order['driver_name']} (${order['driver_phone']})', style: const TextStyle(fontSize: 12, color: Color(0xFF15803D))),
-                      ],
-                    ),
+                  'Factory Dispatch & Logistics',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                    letterSpacing: -0.4,
                   ),
-                ],
-                const SizedBox(height: 14),
-                CustomButton(
-                  text: isDispatched ? 'Update Dispatch Info' : 'Enter Dispatch & Driver Info',
-                  icon: isDispatched ? Icons.edit : Icons.local_shipping,
-                  variant: isDispatched ? ButtonVariant.outline : ButtonVariant.primary,
-                  onPressed: () => _showDispatchDialog(context, order),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Assign driver, vehicle plate & generate arrival OTP handshake',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
               ],
             ),
-          );
-        },
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.all(14),
+              itemCount: _mockOrders.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, idx) {
+                final order = _mockOrders[idx];
+                final isDispatched = order['status'] == 'dispatched';
+
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Order #${order['id']}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.primaryDark,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          StatusBadge(status: order['status']),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Distributor: ${order['distributor']}',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${order['packages']} pkgs (${order['units']} units) • ${order['vehicleTier']}',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (isDispatched) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Vehicle: ${order['vehicle_number']}',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'Driver: ${order['driver_name']} (${order['driver_phone']})',
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF15803D)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      CustomButton(
+                        text: isDispatched ? 'Update Dispatch Info' : 'Enter Dispatch & Driver Info',
+                        icon: isDispatched ? Icons.edit : Icons.local_shipping,
+                        variant: isDispatched ? ButtonVariant.outline : ButtonVariant.primary,
+                        onPressed: () => _showDispatchDialog(context, order),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

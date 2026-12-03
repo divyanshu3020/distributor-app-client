@@ -19,6 +19,8 @@ supabase_backend/*.log
 !**/.env.example
 
 # Private Keys, Certificates, Keystores & Credentials
+.developer_key
+**/.developer_key
 *.pem
 *.key
 *.pkcs12

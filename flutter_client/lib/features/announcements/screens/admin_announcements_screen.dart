@@ -58,16 +58,18 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
   Widget build(BuildContext context) {
     final annService = context.watch<AnnouncementService>();
 
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(
-        title: const Text('Manage Factory Announcements'),
-      ),
-      body: SingleChildScrollView(
+    return Container(
+      color: const Color(0xFFF8FAFC),
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Text(
+              'Factory Announcements',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+            ),
+            const SizedBox(height: 12),
             // Create Card
             Container(
               padding: const EdgeInsets.all(16),
@@ -155,11 +157,19 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                          if (item.pinned)
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (item.pinned) ...[
+                            const SizedBox(width: 8),
                             const Icon(Icons.push_pin, size: 16, color: AppTheme.primaryBlue),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 4),

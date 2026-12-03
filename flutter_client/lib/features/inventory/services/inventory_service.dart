@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+import '../../../core/services/media_upload_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../models/product.dart';
 
@@ -70,7 +72,7 @@ class InventoryService extends ChangeNotifier {
   }) async {
     try {
       final sb = SupabaseService.instance;
-      if (sb.isInitialized) {
+      if (sb.isInitialized && sb.isAuthenticated) {
         await sb.products
             .update({'stock_quantity': newQuantity})
             .eq('id', productId);
@@ -100,7 +102,7 @@ class InventoryService extends ChangeNotifier {
   }) async {
     try {
       final sb = SupabaseService.instance;
-      if (sb.isInitialized) {
+      if (sb.isInitialized && sb.isAuthenticated) {
         await sb.products.update({
           'unit_price': newUnitPrice,
           'low_stock_threshold': lowStockThreshold,
@@ -121,6 +123,211 @@ class InventoryService extends ChangeNotifier {
         );
         notifyListeners();
       }
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Create a new product (Allowed for Super Admin & Staff)
+  Future<Product?> createProduct({
+    required String sku,
+    required String name,
+    required String category,
+    String? description,
+    required double unitPrice,
+    required int unitsPerPackage,
+    required int stockQuantity,
+    int lowStockThreshold = 50,
+    int perDistributorMaxCap = 100,
+    int globalQueueCap = 1000,
+    int productionLeadDaysPerBatch = 2,
+    String? imageUrl,
+  }) async {
+    _errorMessage = null;
+    try {
+      final cleanId = const Uuid().v4();
+      final payload = {
+        'sku': sku.trim().toUpperCase(),
+        'name': name.trim(),
+        'category': category.trim(),
+        'description': description?.trim(),
+        'unit_price': unitPrice,
+        'units_per_package': unitsPerPackage,
+        'stock_quantity': stockQuantity,
+        'low_stock_threshold': lowStockThreshold,
+        'per_distributor_max_cap': perDistributorMaxCap,
+        'global_queue_cap': globalQueueCap,
+        'production_lead_days_per_batch': productionLeadDaysPerBatch,
+        'is_active': true,
+        'image_url': (imageUrl != null && imageUrl.trim().isNotEmpty) ? imageUrl.trim() : null,
+      };
+
+      Product created;
+      final sb = SupabaseService.instance;
+      if (sb.isInitialized && sb.isAuthenticated) {
+        final inserted = await sb.products.insert(payload).select().single();
+        created = Product.fromJson(inserted);
+      } else {
+        created = Product(
+          id: cleanId,
+          sku: payload['sku'] as String,
+          name: payload['name'] as String,
+          category: payload['category'] as String,
+          description: payload['description'] as String?,
+          unitPrice: unitPrice,
+          unitsPerPackage: unitsPerPackage,
+          stockQuantity: stockQuantity,
+          lowStockThreshold: lowStockThreshold,
+          perDistributorMaxCap: perDistributorMaxCap,
+          globalQueueCap: globalQueueCap,
+          productionLeadDaysPerBatch: productionLeadDaysPerBatch,
+          isActive: true,
+          imageUrl: payload['image_url'] as String?,
+          createdAt: DateTime.now(),
+        );
+      }
+
+      _products.insert(0, created);
+      notifyListeners();
+      return created;
+    } catch (e) {
+      _errorMessage = e.toString();
+      debugPrint('Create product error: $e');
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Update product details & image (Admin updates all fields; Staff updates non-financial fields & stock/media)
+  Future<bool> updateProductDetails({
+    required String productId,
+    required bool isSuperAdmin,
+    required String name,
+    required String category,
+    String? description,
+    required int unitsPerPackage,
+    required int stockQuantity,
+    String? imageUrl,
+    bool clearImage = false,
+    // Admin-only fields:
+    String? sku,
+    double? unitPrice,
+    int? lowStockThreshold,
+    int? perDistributorMaxCap,
+    int? globalQueueCap,
+    int? productionLeadDaysPerBatch,
+  }) async {
+    _errorMessage = null;
+    try {
+      final cleanUrl = clearImage
+          ? null
+          : (imageUrl != null && imageUrl.trim().isNotEmpty ? imageUrl.trim() : null);
+
+      final Map<String, dynamic> updatePayload = {
+        'name': name.trim(),
+        'category': category.trim(),
+        'description': description?.trim(),
+        'units_per_package': unitsPerPackage,
+        'stock_quantity': stockQuantity,
+        if (clearImage || imageUrl != null) 'image_url': cleanUrl,
+      };
+
+      if (isSuperAdmin) {
+        if (sku != null) updatePayload['sku'] = sku.trim().toUpperCase();
+        if (unitPrice != null) updatePayload['unit_price'] = unitPrice;
+        if (lowStockThreshold != null) updatePayload['low_stock_threshold'] = lowStockThreshold;
+        if (perDistributorMaxCap != null) updatePayload['per_distributor_max_cap'] = perDistributorMaxCap;
+        if (globalQueueCap != null) updatePayload['global_queue_cap'] = globalQueueCap;
+        if (productionLeadDaysPerBatch != null) {
+          updatePayload['production_lead_days_per_batch'] = productionLeadDaysPerBatch;
+        }
+      }
+
+      final sb = SupabaseService.instance;
+      if (sb.isInitialized && sb.isAuthenticated) {
+        await sb.products.update(updatePayload).eq('id', productId);
+      }
+
+      final idx = _products.indexWhere((p) => p.id == productId);
+      if (idx != -1) {
+        _products[idx] = _products[idx].copyWith(
+          sku: isSuperAdmin ? sku?.trim().toUpperCase() : null,
+          name: name.trim(),
+          category: category.trim(),
+          description: description?.trim(),
+          unitsPerPackage: unitsPerPackage,
+          stockQuantity: stockQuantity,
+          unitPrice: isSuperAdmin ? unitPrice : null,
+          lowStockThreshold: isSuperAdmin ? lowStockThreshold : null,
+          perDistributorMaxCap: isSuperAdmin ? perDistributorMaxCap : null,
+          globalQueueCap: isSuperAdmin ? globalQueueCap : null,
+          productionLeadDaysPerBatch: isSuperAdmin ? productionLeadDaysPerBatch : null,
+          imageUrl: cleanUrl,
+          clearImage: clearImage || (imageUrl != null && imageUrl.trim().isEmpty),
+        );
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      debugPrint('Update product error: $e');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateProductImage({
+    required String productId,
+    required String? imageUrl,
+  }) async {
+    _errorMessage = null;
+    try {
+      final cleanUrl = (imageUrl != null && imageUrl.trim().isNotEmpty) ? imageUrl.trim() : null;
+      final sb = SupabaseService.instance;
+      if (sb.isInitialized && sb.isAuthenticated) {
+        await sb.products.update({'image_url': cleanUrl}).eq('id', productId);
+      }
+
+      final idx = _products.indexWhere((p) => p.id == productId);
+      if (idx != -1) {
+        _products[idx] = _products[idx].copyWith(
+          imageUrl: cleanUrl,
+          clearImage: cleanUrl == null,
+        );
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Delete product (Strictly Super Admin ONLY — Staff cannot delete)
+  Future<bool> deleteProduct({
+    required Product product,
+    required bool isSuperAdmin,
+  }) async {
+    if (!isSuperAdmin) {
+      _errorMessage = 'Access Denied: Staff cannot delete products.';
+      notifyListeners();
+      return false;
+    }
+
+    _errorMessage = null;
+    try {
+      final sb = SupabaseService.instance;
+      if (sb.isInitialized && sb.isAuthenticated) {
+        await sb.products.delete().eq('id', product.id);
+        await MediaUploadService.deleteProductMedia(product.imageUrl);
+      }
+
+      _products.removeWhere((p) => p.id == product.id);
+      notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = e.toString();

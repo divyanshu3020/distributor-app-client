@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/approximate_badge.dart';
+import '../../../core/widgets/product_image_box.dart';
 import '../../../core/widgets/top_toast.dart';
 import '../../ordering_vehicles/screens/cart_screen.dart';
 import '../../ordering_vehicles/services/cart_service.dart';
@@ -24,32 +25,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  // Visual category helper (color & icon)
-  IconData _getCategoryIcon(String category) {
-    switch (category) {
-      case 'Buckets & Mugs':
-        return Icons.water_drop_outlined;
-      case 'Basins & Tubs':
-        return Icons.bathtub_outlined;
-      case 'Industrial Storage':
-        return Icons.inventory_2_outlined;
-      case 'Industrial Crates':
-        return Icons.all_inbox_outlined;
-      case 'Dustbins':
-        return Icons.delete_outline;
-      case 'Furniture':
-        return Icons.chair_outlined;
-      case 'Kitchen Storage':
-        return Icons.kitchen_outlined;
-      case 'Household Accessories':
-        return Icons.home_repair_service_outlined;
-      case 'Packaging & Caps':
-        return Icons.local_drink_outlined;
-      default:
-        return Icons.category_outlined;
-    }
   }
 
   Color _getCategoryColor(String category) {
@@ -273,11 +248,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
               child: Stack(
                 children: [
-                  Center(
-                    child: Icon(
-                      _getCategoryIcon(product.category),
-                      size: 48,
-                      color: const Color(0xFF475569),
+                  Positioned.fill(
+                    child: ProductImageBox(
+                      imageUrl: product.imageUrl,
+                      category: product.category,
+                      iconSize: 48,
+                      fit: BoxFit.cover,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
                     ),
                   ),
                   // Cap or Made to Order badge on image
@@ -574,18 +551,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         children: [
                           // Large visual preview
                           Container(
-                            height: 160,
+                            height: 170,
                             width: double.infinity,
                             decoration: BoxDecoration(
                               color: catColor.withOpacity(0.35),
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: Center(
-                              child: Icon(
-                                _getCategoryIcon(product.category),
-                                size: 80,
-                                color: const Color(0xFF334155),
-                              ),
+                            child: ProductImageBox(
+                              imageUrl: product.imageUrl,
+                              category: product.category,
+                              iconSize: 80,
+                              fit: BoxFit.cover,
+                              borderRadius: BorderRadius.circular(16),
                             ),
                           ),
                           const SizedBox(height: 16),

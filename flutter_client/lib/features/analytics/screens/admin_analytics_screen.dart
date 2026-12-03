@@ -12,18 +12,20 @@ class AdminAnalyticsScreen extends StatelessWidget {
     final analytics = context.watch<AnalyticsService>();
     final summary = analytics.summary;
 
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(
-        title: const Text('Factory Analytics & Velocity'),
-      ),
-      body: analytics.isLoading || summary == null
+    return Container(
+      color: const Color(0xFFF8FAFC),
+      child: analytics.isLoading || summary == null
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const Text(
+                    'Factory Analytics & Velocity',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                  ),
+                  const SizedBox(height: 12),
                   // KPI Grid
                   Row(
                     children: [
@@ -89,15 +91,18 @@ class AdminAnalyticsScreen extends StatelessWidget {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.circle, size: 8, color: AppTheme.primaryBlue),
-                                  const SizedBox(width: 8),
-                                  Text(e.key, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                                ],
+                              const Icon(Icons.circle, size: 8, color: AppTheme.primaryBlue),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  e.key,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 '${e.value} shipments',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.primaryDark),
@@ -199,9 +204,16 @@ class AdminAnalyticsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 6),
               Icon(icon, size: 20, color: color),
             ],
           ),
@@ -213,6 +225,8 @@ class AdminAnalyticsScreen extends StatelessWidget {
               fontWeight: FontWeight.w900,
               color: color,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 2),

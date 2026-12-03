@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../dispatch_otp/screens/staff_dispatch_screen.dart';
 import '../../inventory/screens/stock_management_screen.dart';
+import '../../inventory/services/inventory_service.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key});
@@ -29,14 +30,24 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Staff Operations Portal'),
+            const Text(
+              'Staff Operations Portal',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
             Text(
-              '${authService.currentProfile?.fullName ?? 'Staff'} • Restricted Access',
+              '${authService.currentProfile?.fullName ?? 'Staff'} • Create & Update (No Delete)',
               style: const TextStyle(fontSize: 11, color: Colors.white70),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Refresh Inventory',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => context.read<InventoryService>().loadProducts(),
+          ),
           IconButton(
             tooltip: 'Switch Preview Role',
             icon: const Icon(Icons.swap_horiz),
@@ -50,21 +61,34 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         ],
       ),
       body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.checklist_rtl_outlined),
-            activeIcon: Icon(Icons.checklist_rtl),
-            label: 'Stock Reconciliation',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.local_shipping_outlined),
-            activeIcon: Icon(Icons.local_shipping),
-            label: 'Dispatch Entry',
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        ),
+        child: BottomNavigationBar(
+          backgroundColor: Colors.white,
+          selectedItemColor: const Color(0xFF0C831F),
+          unselectedItemColor: const Color(0xFF64748B),
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11),
+          type: BottomNavigationBarType.fixed,
+          elevation: 0,
+          currentIndex: _currentIndex,
+          onTap: (index) => setState(() => _currentIndex = index),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.inventory_2_outlined),
+              activeIcon: Icon(Icons.inventory_2),
+              label: 'Stock & Media',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.local_shipping_outlined),
+              activeIcon: Icon(Icons.local_shipping),
+              label: 'Dispatch Entry',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -86,7 +110,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ListTile(
               leading: const Icon(Icons.admin_panel_settings, color: AppTheme.primaryDark),
               title: const Text('Super Admin (Owner)'),
-              subtitle: const Text('Full catalog pricing, base fares, stock & analytics access'),
+              subtitle: const Text('Full catalog CRUD, R2 images, pricing, base fares & analytics'),
               onTap: () {
                 context.read<AuthService>().switchDemoRole('super_admin');
                 Navigator.of(ctx).pop();
@@ -95,7 +119,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ListTile(
               leading: const Icon(Icons.badge_outlined, color: AppTheme.primaryBlue),
               title: const Text('Restricted Staff (Accountant/Marketing)'),
-              subtitle: const Text('Daily stock reconciliation & dispatch details only'),
+              subtitle: const Text('Create products, upload photos, stock & dispatch (No delete/price edits)'),
               onTap: () {
                 context.read<AuthService>().switchDemoRole('staff');
                 Navigator.of(ctx).pop();
