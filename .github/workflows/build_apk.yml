@@ -3,8 +3,6 @@ name: Build Android APK & Deploy iOS PWA
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
@@ -67,18 +65,18 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------
-  # JOB 2: Build & Deploy iOS PWA (GitHub Pages)
+  # JOB 2: Build iOS Web PWA Artifact
   # ---------------------------------------------
-  deploy-pwa:
-    name: Build & Deploy iOS PWA
+  build-pwa:
+    name: Build iOS PWA
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -105,14 +103,23 @@ jobs:
         working-directory: flutter_client
         run: flutter build web --release --base-href "/distributor-app-client/"
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: flutter_client/build/web
 
+  # ---------------------------------------------
+  # JOB 3: Deploy iOS Web PWA to GitHub Pages
+  # ---------------------------------------------
+  deploy-pwa:
+    name: Deploy iOS PWA to GitHub Pages
+    needs: build-pwa
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
