@@ -146,7 +146,6 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
     final stockCtrl = TextEditingController(text: (existingProduct?.stockQuantity ?? 100).toString());
     final priceCtrl = TextEditingController(text: (existingProduct?.unitPrice ?? 100).toStringAsFixed(0));
     final thresholdCtrl = TextEditingController(text: (existingProduct?.lowStockThreshold ?? 50).toString());
-    final capCtrl = TextEditingController(text: (existingProduct?.perDistributorMaxCap ?? 100).toString());
     final queueCapCtrl = TextEditingController(text: (existingProduct?.globalQueueCap ?? 1000).toString());
     final leadDaysCtrl = TextEditingController(text: (existingProduct?.productionLeadDaysPerBatch ?? 2).toString());
     final imageUrlCtrl = TextEditingController(text: existingProduct?.imageUrl ?? '');
@@ -545,28 +544,12 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 10),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: CustomTextField(
-                                          controller: capCtrl,
-                                          label: 'Max Cap (Pkgs)',
-                                          readOnly: isEditing && !isSuperAdmin,
-                                          keyboardType: TextInputType.number,
-                                          validator: (v) => (v == null || int.tryParse(v) == null) ? 'Invalid' : null,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: CustomTextField(
-                                          controller: leadDaysCtrl,
-                                          label: 'Lead Days',
-                                          readOnly: isEditing && !isSuperAdmin,
-                                          keyboardType: TextInputType.number,
-                                          validator: (v) => (v == null || int.tryParse(v) == null) ? 'Invalid' : null,
-                                        ),
-                                      ),
-                                    ],
+                                  CustomTextField(
+                                    controller: leadDaysCtrl,
+                                    label: 'Lead Days (Batch Production)',
+                                    readOnly: isEditing && !isSuperAdmin,
+                                    keyboardType: TextInputType.number,
+                                    validator: (v) => (v == null || int.tryParse(v) == null) ? 'Invalid' : null,
                                   ),
                                 ],
                               ),
@@ -616,7 +599,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                                     sku: skuCtrl.text,
                                     unitPrice: double.parse(priceCtrl.text.trim()),
                                     lowStockThreshold: int.parse(thresholdCtrl.text.trim()),
-                                    perDistributorMaxCap: int.parse(capCtrl.text.trim()),
+                                    perDistributorMaxCap: 999999,
                                     globalQueueCap: int.parse(queueCapCtrl.text.trim()),
                                     productionLeadDaysPerBatch: int.parse(leadDaysCtrl.text.trim()),
                                   );
@@ -630,7 +613,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                                     unitsPerPackage: int.parse(unitsPkgCtrl.text.trim()),
                                     stockQuantity: int.parse(stockCtrl.text.trim()),
                                     lowStockThreshold: int.parse(thresholdCtrl.text.trim()),
-                                    perDistributorMaxCap: int.parse(capCtrl.text.trim()),
+                                    perDistributorMaxCap: 999999,
                                     globalQueueCap: int.parse(queueCapCtrl.text.trim()),
                                     productionLeadDaysPerBatch: int.parse(leadDaysCtrl.text.trim()),
                                     imageUrl: imageUrlCtrl.text,
@@ -1036,8 +1019,8 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: _buildMetricTile(
-                                      label: 'Max Cap',
-                                      value: '${product.perDistributorMaxCap} pkgs',
+                                      label: 'Pkg Rate',
+                                      value: CurrencyFormatter.format(product.packagePrice, showDecimals: false),
                                       isLocked: !isSuperAdmin,
                                     ),
                                   ),

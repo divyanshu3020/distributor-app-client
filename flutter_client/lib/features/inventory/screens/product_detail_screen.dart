@@ -25,7 +25,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final totalUnits = _packages * product.unitsPerPackage;
     final approxTotal = totalUnits * product.unitPrice;
 
-    final isCapExceeded = product.isBelowThreshold && _packages > product.perDistributorMaxCap;
     final isMadeToOrder = totalUnits > product.stockQuantity;
 
     return Scaffold(
@@ -165,46 +164,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Operational Threshold Cap Warning
-            if (product.isBelowThreshold) ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFECACA)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.shield_outlined, size: 20, color: Color(0xFFDC2626)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Distributor Order Cap Active',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF991B1B),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Due to high demand and factory scheduling, orders for this product are currently limited to a maximum of ${product.perDistributorMaxCap} packages per distributor.',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C), height: 1.3),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
             // Production Mode & Dynamic Dispatch Preview
             Container(
               padding: const EdgeInsets.all(14),
@@ -295,18 +254,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           ),
                           _buildStepperButton(
                             icon: Icons.add,
-                            onTap: () {
-                              if (product.isBelowThreshold && _packages >= product.perDistributorMaxCap) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Cannot exceed distributor cap of ${product.perDistributorMaxCap} packages.'),
-                                    backgroundColor: AppTheme.alertRed,
-                                  ),
-                                );
-                                return;
-                              }
-                              setState(() => _packages++);
-                            },
+                            onTap: () => setState(() => _packages++),
                           ),
                         ],
                       ),
@@ -362,22 +310,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
             // Add to Cart Button
             CustomButton(
-              text: isCapExceeded ? 'Exceeds Distributor Cap' : 'Add to Cart',
+              text: 'Add to Cart',
               icon: Icons.add_shopping_cart,
-              onPressed: isCapExceeded
-                  ? null
-                  : () {
-                      context.read<CartService>().addItem(product, _packages);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Added $_packages packages of ${product.name} to cart!'),
-                          backgroundColor: AppTheme.successGreen,
-                          action: SnackBarAction(
-                            label: 'VIEW CART',
-                            textColor: Colors.white,
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                        ),
+              onPressed: () {
+                context.read<CartService>().addItem(product, _packages);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Added $_packages packages of ${product.name} to cart!'),
+                    backgroundColor: AppTheme.successGreen,
+                    action: SnackBarAction(
+                      label: 'VIEW CART',
+                      textColor: Colors.white,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
                       );
                       Navigator.of(context).pop();
                     },

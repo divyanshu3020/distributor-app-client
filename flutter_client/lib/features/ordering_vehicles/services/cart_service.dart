@@ -161,31 +161,13 @@ class CartService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Validate threshold caps before order confirmation
-  List<String> validateCaps() {
-    final violations = <String>[];
-    for (var item in _items.values) {
-      if (item.product.isBelowThreshold &&
-          item.packages > item.product.perDistributorMaxCap) {
-        violations.add(
-          '${item.product.name}: Max cap of ${item.product.perDistributorMaxCap} packages per distributor applies due to low stock (selected: ${item.packages} packages).',
-        );
-      }
-    }
-    return violations;
-  }
+  // Order caps removed: high-frequency production supports unlimited distributor order volume
+  List<String> validateCaps() => const [];
 
   Future<Map<String, dynamic>?> placeOrder({
     required String distributorId,
     String? deliveryNotes,
   }) async {
-    final capErrors = validateCaps();
-    if (capErrors.isNotEmpty) {
-      _orderError = capErrors.first;
-      notifyListeners();
-      return null;
-    }
-
     _isPlacingOrder = true;
     _orderError = null;
     notifyListeners();

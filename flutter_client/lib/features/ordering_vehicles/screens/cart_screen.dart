@@ -65,8 +65,6 @@ class CartScreen extends StatelessWidget {
       );
     }
 
-    final capErrors = cartService.validateCaps();
-
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
@@ -135,7 +133,6 @@ class CartScreen extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, idx) {
                 final item = cartService.itemList[idx];
-                final isCapExceeded = item.isCapExceeded;
 
                 return Container(
                   padding: const EdgeInsets.all(14),
@@ -143,7 +140,7 @@ class CartScreen extends StatelessWidget {
                     color: AppTheme.surfaceWhite,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isCapExceeded ? const Color(0xFFF87171) : AppTheme.borderSubtle,
+                      color: AppTheme.borderSubtle,
                     ),
                   ),
                   child: Column(
@@ -199,21 +196,6 @@ class CartScreen extends StatelessWidget {
                           child: const Text(
                             '⚙️ Made to Order / Backorder',
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                      ],
-
-                      if (isCapExceeded) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '⚠️ Exceeds per-distributor cap of ${item.product.perDistributorMaxCap} packages.',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -428,31 +410,12 @@ class CartScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // Cap Errors Warning
-            if (capErrors.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFCA5A5)),
-                ),
-                child: Text(
-                  capErrors.first,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB91C1C)),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
             // Place Order Button (Generates Final Official Quote)
             CustomButton(
               text: 'Place Order & Lock Quote',
               icon: Icons.check_circle_outline,
               isLoading: cartService.isPlacingOrder,
-              onPressed: capErrors.isNotEmpty
-                  ? null
-                  : () async {
+              onPressed: () async {
                       final profile = authService.currentProfile;
                       final distributorId = profile?.id ?? '00000000-0000-0000-0000-000000000003';
 

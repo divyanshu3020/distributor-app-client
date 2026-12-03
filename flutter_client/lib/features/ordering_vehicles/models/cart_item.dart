@@ -12,6 +12,5 @@ class CartItem {
   int get totalUnits => packages * product.unitsPerPackage;
   double get subtotalApprox => totalUnits * product.unitPrice;
   bool get isMadeToOrder => totalUnits > product.stockQuantity;
-  bool get isCapExceeded =>
-      product.isBelowThreshold && packages > product.perDistributorMaxCap;
+  bool get isCapExceeded => false;
 }

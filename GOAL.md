@@ -1,0 +1,1 @@
+we gonna make the app first then we will check all the pipelines and service and check them for security pov and key and everything.

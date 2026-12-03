@@ -80,9 +80,9 @@ serve(async (req: Request) => {
       const units = packages * product.units_per_package;
       const itemSubtotal = units * Number(product.unit_price);
 
-      // Check threshold and cap logic
+      // Threshold status (order caps removed for high-frequency production)
       const isBelowThreshold = product.stock_quantity < product.low_stock_threshold;
-      const isCapExceeded = packages > product.per_distributor_max_cap;
+      const isCapExceeded = false;
       
       // Made to order evaluation: if ready stock is less than requested units
       const isMadeToOrder = units > product.stock_quantity;

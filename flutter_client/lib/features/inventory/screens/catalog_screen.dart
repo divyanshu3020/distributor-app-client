@@ -279,26 +279,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         ),
                       ),
                     ),
-                  if (product.isBelowThreshold)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'Max ${product.perDistributorMaxCap}p',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFDC2626),
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -465,14 +445,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
           // Plus
           InkWell(
             onTap: () {
-              if (product.isBelowThreshold && (qty + 1) > product.perDistributorMaxCap) {
-                _showNotificationSnackBar(
-                  context,
-                  'Max cap of ${product.perDistributorMaxCap} packages per distributor applies.',
-                  isError: true,
-                );
-                return;
-              }
               cartService.updatePackages(product.id, qty + 1);
             },
             child: Padding(
@@ -602,24 +574,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                     ),
                                   ),
                                 ),
-                              if (product.isBelowThreshold) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEE2E2),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    'Max Cap: ${product.perDistributorMaxCap} pkgs',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFFB91C1C),
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                           const SizedBox(height: 10),
