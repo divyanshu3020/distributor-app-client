@@ -267,8 +267,8 @@ class CartService extends ChangeNotifier {
 
       return resultMap;
     } catch (e) {
-      _orderError = e.toString();
       debugPrint('Order placement error: $e');
+      _orderError = 'Could not sync order with server; generated local quote preview.';
 
       final fallbackMap = {
         'orderId': 'PO-${now.millisecondsSinceEpoch}',

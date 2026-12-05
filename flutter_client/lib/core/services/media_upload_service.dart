@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/error_mapper.dart';
 import 'supabase_service.dart';
 
 class PickedMediaFile {
@@ -28,9 +31,11 @@ class MediaUploadException implements Exception {
 
 class MediaUploadService {
   static final ImagePicker _picker = ImagePicker();
+  static const int maxFileSizeBytes = 2 * 1024 * 1024; // 2 MB cap
+  static const String _draftPrefix = 'pending_media_draft_';
 
   /// Pick & compress image on-device (max 1024x1024, quality 80%)
-  /// Works natively on Android Camera/Gallery and iOS Safari PWA.
+  /// Works on Android Camera/Gallery and iOS Safari PWA.
   static Future<PickedMediaFile?> pickCompressedImage({
     ImageSource source = ImageSource.gallery,
   }) async {
@@ -44,6 +49,10 @@ class MediaUploadService {
     if (file == null) return null;
 
     final bytes = await file.readAsBytes();
+    if (bytes.lengthInBytes > maxFileSizeBytes) {
+      throw const MediaUploadException('Photo is too large. Please select an image under 2 MB.');
+    }
+
     final lowerName = file.name.toLowerCase();
     final mime = file.mimeType?.toLowerCase();
 
@@ -61,72 +70,139 @@ class MediaUploadService {
     );
   }
 
-  /// Requests a short-lived S3 Presigned PUT URL from Supabase Edge Function (`r2-media-signer`)
-  /// and uploads compressed bytes directly to Cloudflare R2. Returns the public CDN URL.
+  /// Persists an unsaved/failed photo draft in SharedPreferences (Android native / Web localStorage)
+  /// so the user never loses their selected image on upload failure or screen reopen.
+  static Future<void> savePendingDraft(String draftKey, PickedMediaFile media) async {
+    try {
+      if (media.bytes.lengthInBytes > maxFileSizeBytes) return;
+      final prefs = await SharedPreferences.getInstance();
+      final payload = jsonEncode({
+        'bytes': base64Encode(media.bytes),
+        'contentType': media.contentType,
+        'fileName': media.fileName,
+      });
+      await prefs.setString('$_draftPrefix$draftKey', payload);
+    } catch (e) {
+      debugPrint('Draft save note: $e');
+    }
+  }
+
+  static Future<PickedMediaFile?> loadPendingDraft(String draftKey) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_draftPrefix$draftKey');
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final bytes = base64Decode(decoded['bytes'] as String);
+      return PickedMediaFile(
+        bytes: bytes,
+        contentType: decoded['contentType'] as String? ?? 'image/jpeg',
+        fileName: decoded['fileName'] as String? ?? 'draft.jpg',
+      );
+    } catch (e) {
+      debugPrint('Draft load note: $e');
+      return null;
+    }
+  }
+
+  static Future<void> clearPendingDraft(String draftKey) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('$_draftPrefix$draftKey');
+    } catch (e) {
+      debugPrint('Draft clear note: $e');
+    }
+  }
+
+  /// Step 1 of safe media flow: Presign & Upload ONLY (never deletes old image before DB commit).
   static Future<String> uploadProductImage({
     required String productId,
     required PickedMediaFile media,
-    String? oldImageUrl,
   }) async {
+    if (media.bytes.lengthInBytes > maxFileSizeBytes) {
+      throw const MediaUploadException('Photo is too large. Please select an image under 2 MB.');
+    }
+
     final sb = SupabaseService.instance;
     if (!sb.isInitialized || !sb.isAuthenticated) {
       throw const MediaUploadException(
-        'Cloud upload requires an authenticated Supabase session & configured R2 secrets. '
-        'You can still paste an image URL below or configure R2 keys in Supabase Edge Functions.',
+        'Sign in with an active Staff or Admin account to upload photos, or paste a photo link below.',
       );
     }
 
-    final signRes = await sb.client.functions.invoke(
-      'r2-media-signer',
-      body: {
-        'action': 'presign_put',
-        'productId': productId,
-        'fileName': media.fileName,
-        'contentType': media.contentType,
-        if (oldImageUrl != null && oldImageUrl.isNotEmpty) 'oldPublicUrl': oldImageUrl,
-      },
-    );
-
-    if (signRes.status == 503) {
-      final errMsg = (signRes.data is Map && signRes.data['message'] != null)
-          ? signRes.data['message'].toString()
-          : 'Cloudflare R2 credentials are not set yet in Supabase Edge Function Secrets.';
-      throw MediaUploadException(errMsg);
-    }
-
-    if (signRes.status != 200 || signRes.data == null) {
-      final errMsg = (signRes.data is Map && signRes.data['error'] != null)
-          ? signRes.data['error'].toString()
-          : 'Failed to get presigned upload URL (status ${signRes.status}).';
-      throw MediaUploadException(errMsg);
-    }
-
-    final data = signRes.data as Map<String, dynamic>;
-    final uploadUrl = data['uploadUrl'] as String?;
-    final publicUrl = data['publicUrl'] as String?;
-
-    if (uploadUrl == null || publicUrl == null) {
-      throw const MediaUploadException('Invalid presigner response from server.');
-    }
-
-    final putRes = await http.put(
-      Uri.parse(uploadUrl),
-      headers: {
-        'Content-Type': media.contentType,
-      },
-      body: media.bytes,
-    );
-
-    if (putRes.statusCode < 200 || putRes.statusCode >= 300) {
-      throw MediaUploadException(
-        'R2 upload failed with HTTP ${putRes.statusCode}. Check R2 CORS policy for PUT requests.',
+    try {
+      final signRes = await sb.client.functions.invoke(
+        'r2-media-signer',
+        body: {
+          'action': 'presign_put',
+          'productId': productId,
+          'fileName': media.fileName,
+          'contentType': media.contentType,
+          'fileSizeBytes': media.bytes.lengthInBytes,
+        },
       );
-    }
 
-    return publicUrl;
+      if (signRes.status != 200 || signRes.data == null) {
+        final serverErr = (signRes.data is Map && signRes.data['error'] != null)
+            ? signRes.data['error'].toString()
+            : 'HTTP_${signRes.status}';
+        throw MediaUploadException(ErrorMapper.mapMediaError(serverErr));
+      }
+
+      final data = signRes.data as Map<String, dynamic>;
+      final uploadUrl = data['uploadUrl'] as String?;
+      final publicUrl = data['publicUrl'] as String?;
+
+      if (uploadUrl == null || publicUrl == null) {
+        throw const MediaUploadException('Could not upload the photo right now. Please tap Retry.');
+      }
+
+      final putRes = await http
+          .put(
+            Uri.parse(uploadUrl),
+            headers: {'Content-Type': media.contentType},
+            body: media.bytes,
+          )
+          .timeout(const Duration(seconds: 30));
+
+      if (putRes.statusCode < 200 || putRes.statusCode >= 300) {
+        debugPrint('Upload PUT failed with status ${putRes.statusCode}');
+        throw MediaUploadException(ErrorMapper.mapMediaError('HTTP_${putRes.statusCode}'));
+      }
+
+      return publicUrl;
+    } on MediaUploadException {
+      rethrow;
+    } catch (e) {
+      debugPrint('Internal media upload error: $e');
+      throw MediaUploadException(ErrorMapper.mapMediaError(e));
+    }
   }
 
-  /// Best-effort cleanup of R2 media when Super Admin deletes a product
+  /// Step 3 of safe media flow: Called ONLY AFTER Postgres products.image_url update succeeds.
+  static Future<void> confirmMediaReplace({
+    required String productId,
+    required String? oldImageUrl,
+  }) async {
+    if (oldImageUrl == null || oldImageUrl.isEmpty) return;
+    final sb = SupabaseService.instance;
+    if (!sb.isInitialized || !sb.isAuthenticated) return;
+
+    try {
+      await sb.client.functions.invoke(
+        'r2-media-signer',
+        body: {
+          'action': 'confirm_replace',
+          'productId': productId,
+          'oldPublicUrl': oldImageUrl,
+        },
+      );
+    } catch (e) {
+      debugPrint('Post-save media replace cleanup note: $e');
+    }
+  }
+
+  /// Super Admin permanent media cleanup when deleting a product
   static Future<void> deleteProductMedia(String? imageUrl) async {
     if (imageUrl == null || imageUrl.isEmpty) return;
     final sb = SupabaseService.instance;
@@ -141,7 +217,7 @@ class MediaUploadService {
         },
       );
     } catch (e) {
-      debugPrint('R2 media delete note: $e');
+      debugPrint('Media delete note: $e');
     }
   }
 }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/services/media_upload_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/error_mapper.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/product_image_box.dart';
 import '../../../core/widgets/top_toast.dart';
@@ -155,8 +156,12 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       selectedCategory = _defaultCategories.first;
     }
 
+    final draftKey = existingProduct?.id ?? 'new_product';
     Uint8List? pendingBytes;
+    PickedMediaFile? pendingMedia;
+    bool draftChecked = false;
     bool isUploadingMedia = false;
+    bool uploadFailed = false;
     bool isSaving = false;
     String? uploadNotice;
     bool clearImage = false;
@@ -168,39 +173,84 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
+            if (!draftChecked) {
+              draftChecked = true;
+              MediaUploadService.loadPendingDraft(draftKey).then((restored) {
+                if (restored != null && modalCtx.mounted) {
+                  setModalState(() {
+                    pendingMedia = restored;
+                    pendingBytes = restored.bytes;
+                    uploadFailed = true;
+                    uploadNotice = 'Unsaved photo restored. Tap Retry Upload to continue.';
+                  });
+                }
+              });
+            }
+
+            Future<void> uploadPickedMedia(PickedMediaFile media) async {
+              setModalState(() {
+                pendingMedia = media;
+                pendingBytes = media.bytes;
+                clearImage = false;
+                uploadFailed = false;
+                isUploadingMedia = true;
+                uploadNotice = 'Compressing & uploading (${media.sizeInKb.toStringAsFixed(0)} KB)...';
+              });
+
+              try {
+                final uploadId = existingProduct?.id ?? 'new-${DateTime.now().millisecondsSinceEpoch}';
+                final cdnUrl = await MediaUploadService.uploadProductImage(
+                  productId: uploadId,
+                  media: media,
+                );
+
+                await MediaUploadService.clearPendingDraft(draftKey);
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  imageUrlCtrl.text = cdnUrl;
+                  pendingMedia = null;
+                  uploadFailed = false;
+                  isUploadingMedia = false;
+                  uploadNotice = 'Photo ready (${media.sizeInKb.toStringAsFixed(0)} KB) — tap Save below.';
+                });
+              } on MediaUploadException catch (e) {
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  isUploadingMedia = false;
+                  uploadFailed = true;
+                  uploadNotice = e.message;
+                });
+              } catch (e) {
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  isUploadingMedia = false;
+                  uploadFailed = true;
+                  uploadNotice = ErrorMapper.mapMediaError(e);
+                });
+              }
+            }
+
             Future<void> handlePickAndUpload(ImageSource source) async {
               try {
                 final picked = await MediaUploadService.pickCompressedImage(source: source);
                 if (picked == null) return;
 
-                setModalState(() {
-                  pendingBytes = picked.bytes;
-                  clearImage = false;
-                  isUploadingMedia = true;
-                  uploadNotice = 'Compressed to ${picked.sizeInKb.toStringAsFixed(0)} KB — uploading to R2...';
-                });
-
-                final uploadId = existingProduct?.id ?? 'new-${DateTime.now().millisecondsSinceEpoch}';
-                final cdnUrl = await MediaUploadService.uploadProductImage(
-                  productId: uploadId,
-                  media: picked,
-                  oldImageUrl: existingProduct?.imageUrl,
-                );
-
-                setModalState(() {
-                  imageUrlCtrl.text = cdnUrl;
-                  isUploadingMedia = false;
-                  uploadNotice = 'Uploaded to Cloudflare R2 CDN (${picked.sizeInKb.toStringAsFixed(0)} KB)';
-                });
+                // Persist locally in SharedPreferences / Web localStorage before network upload
+                await MediaUploadService.savePendingDraft(draftKey, picked);
+                await uploadPickedMedia(picked);
               } on MediaUploadException catch (e) {
+                if (!modalCtx.mounted) return;
                 setModalState(() {
                   isUploadingMedia = false;
+                  uploadFailed = true;
                   uploadNotice = e.message;
                 });
               } catch (e) {
+                if (!modalCtx.mounted) return;
                 setModalState(() {
                   isUploadingMedia = false;
-                  uploadNotice = 'Upload note: $e';
+                  uploadFailed = true;
+                  uploadNotice = ErrorMapper.mapMediaError(e);
                 });
               }
             }
@@ -277,7 +327,7 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                           children: [
                             // --- MEDIA PIPELINE SECTION ---
                             const Text(
-                              'Product Photo (Cloudflare R2 CDN)',
+                              'Product Photo (Max 2 MB)',
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                             ),
                             const SizedBox(height: 8),
@@ -353,9 +403,11 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.w600,
-                                                color: uploadNotice!.contains('Uploaded')
-                                                    ? const Color(0xFF0C831F)
-                                                    : const Color(0xFFB45309),
+                                                color: uploadFailed
+                                                    ? const Color(0xFFDC2626)
+                                                    : uploadNotice!.contains('ready')
+                                                        ? const Color(0xFF0C831F)
+                                                        : const Color(0xFF0369A1),
                                               ),
                                               maxLines: 3,
                                               overflow: TextOverflow.ellipsis,
@@ -363,9 +415,50 @@ class _StockManagementScreenState extends State<StockManagementScreen> {
                                           )
                                         else
                                           const Text(
-                                            'Auto-compressed on device (max 1024px) before R2 CDN upload.',
+                                            'Auto-compressed on device (max 1024px) & saved safely as draft.',
                                             style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
                                           ),
+                                        if (uploadFailed && pendingMedia != null && !isUploadingMedia) ...[
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: ElevatedButton.icon(
+                                                  onPressed: () => uploadPickedMedia(pendingMedia!),
+                                                  icon: const Icon(Icons.refresh_rounded, size: 14, color: Colors.white),
+                                                  label: const Text(
+                                                    'Retry Upload',
+                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                                                  ),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: const Color(0xFFDC2626),
+                                                    elevation: 0,
+                                                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              TextButton(
+                                                onPressed: () async {
+                                                  await MediaUploadService.clearPendingDraft(draftKey);
+                                                  if (!modalCtx.mounted) return;
+                                                  setModalState(() {
+                                                    pendingMedia = null;
+                                                    pendingBytes = null;
+                                                    uploadFailed = false;
+                                                    uploadNotice = null;
+                                                  });
+                                                },
+                                                style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  minimumSize: Size.zero,
+                                                ),
+                                                child: const Text('Discard', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),

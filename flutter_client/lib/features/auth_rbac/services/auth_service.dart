@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/utils/error_mapper.dart';
 import '../models/user_profile.dart';
 
 class AuthService extends ChangeNotifier {
@@ -76,7 +77,7 @@ class AuthService extends ChangeNotifier {
       _currentProfile = UserProfile.fromJson(response);
     } catch (e) {
       debugPrint('Error fetching user profile: $e');
-      _errorMessage = e.toString();
+      _errorMessage = ErrorMapper.mapAuthError(e);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -112,7 +113,8 @@ class AuthService extends ChangeNotifier {
       }
       return false;
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Auth sign-in error: $e');
+      _errorMessage = ErrorMapper.mapAuthError(e);
       return false;
     } finally {
       _isLoading = false;

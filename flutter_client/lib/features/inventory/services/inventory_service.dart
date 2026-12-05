@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/services/media_upload_service.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/utils/error_mapper.dart';
 import '../models/product.dart';
 
 class InventoryService extends ChangeNotifier {
@@ -86,7 +87,8 @@ class InventoryService extends ChangeNotifier {
       }
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Update stock error: $e');
+      _errorMessage = ErrorMapper.mapInventoryError(e);
       notifyListeners();
       return false;
     }
@@ -194,8 +196,8 @@ class InventoryService extends ChangeNotifier {
       notifyListeners();
       return created;
     } catch (e) {
-      _errorMessage = e.toString();
       debugPrint('Create product error: $e');
+      _errorMessage = ErrorMapper.mapInventoryError(e);
       notifyListeners();
       return null;
     }
@@ -246,12 +248,23 @@ class InventoryService extends ChangeNotifier {
         }
       }
 
+      final idx = _products.indexWhere((p) => p.id == productId);
+      final oldImageUrl = idx != -1 ? _products[idx].imageUrl : null;
+
       final sb = SupabaseService.instance;
       if (sb.isInitialized && sb.isAuthenticated) {
+        // Save DB image_url FIRST before deleting old media
         await sb.products.update(updatePayload).eq('id', productId);
+
+        final didReplaceOrClear = clearImage || (cleanUrl != null && cleanUrl != oldImageUrl);
+        if (didReplaceOrClear && oldImageUrl != null && oldImageUrl.isNotEmpty) {
+          await MediaUploadService.confirmMediaReplace(
+            productId: productId,
+            oldImageUrl: oldImageUrl,
+          );
+        }
       }
 
-      final idx = _products.indexWhere((p) => p.id == productId);
       if (idx != -1) {
         _products[idx] = _products[idx].copyWith(
           sku: isSuperAdmin ? sku?.trim().toUpperCase() : null,
@@ -272,8 +285,8 @@ class InventoryService extends ChangeNotifier {
       }
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
       debugPrint('Update product error: $e');
+      _errorMessage = ErrorMapper.mapInventoryError(e);
       notifyListeners();
       return false;
     }
@@ -285,13 +298,20 @@ class InventoryService extends ChangeNotifier {
   }) async {
     _errorMessage = null;
     try {
+      final idx = _products.indexWhere((p) => p.id == productId);
+      final oldImageUrl = idx != -1 ? _products[idx].imageUrl : null;
       final cleanUrl = (imageUrl != null && imageUrl.trim().isNotEmpty) ? imageUrl.trim() : null;
       final sb = SupabaseService.instance;
       if (sb.isInitialized && sb.isAuthenticated) {
         await sb.products.update({'image_url': cleanUrl}).eq('id', productId);
+        if (oldImageUrl != null && oldImageUrl.isNotEmpty && oldImageUrl != cleanUrl) {
+          await MediaUploadService.confirmMediaReplace(
+            productId: productId,
+            oldImageUrl: oldImageUrl,
+          );
+        }
       }
 
-      final idx = _products.indexWhere((p) => p.id == productId);
       if (idx != -1) {
         _products[idx] = _products[idx].copyWith(
           imageUrl: cleanUrl,
@@ -301,7 +321,8 @@ class InventoryService extends ChangeNotifier {
       }
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Update image error: $e');
+      _errorMessage = ErrorMapper.mapInventoryError(e);
       notifyListeners();
       return false;
     }
@@ -313,7 +334,7 @@ class InventoryService extends ChangeNotifier {
     required bool isSuperAdmin,
   }) async {
     if (!isSuperAdmin) {
-      _errorMessage = 'Access Denied: Staff cannot delete products.';
+      _errorMessage = 'Your role does not allow deleting products.';
       notifyListeners();
       return false;
     }
@@ -330,7 +351,8 @@ class InventoryService extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Delete product error: $e');
+      _errorMessage = ErrorMapper.mapInventoryError(e);
       notifyListeners();
       return false;
     }

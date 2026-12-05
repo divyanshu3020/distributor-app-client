@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/services/supabase_service.dart';
+import '../../../core/utils/error_mapper.dart';
 
 class DispatchService extends ChangeNotifier {
   bool _isLoading = false;
@@ -46,7 +47,8 @@ class DispatchService extends ChangeNotifier {
       }
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Assign dispatch error: $e');
+      _errorMessage = ErrorMapper.mapDispatchError(e);
       return false;
     } finally {
       _isLoading = false;
@@ -70,7 +72,8 @@ class DispatchService extends ChangeNotifier {
         if (res.status == 200) {
           return res.data as Map<String, dynamic>;
         } else {
-          _errorMessage = res.data?['error'] ?? 'Failed to send OTP to driver';
+          final rawErr = res.data?['error'] ?? 'Failed to send OTP';
+          _errorMessage = ErrorMapper.mapDispatchError(rawErr);
           return null;
         }
       } else {
@@ -83,7 +86,8 @@ class DispatchService extends ChangeNotifier {
         };
       }
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Send delivery OTP error: $e');
+      _errorMessage = ErrorMapper.mapDispatchError(e);
       return null;
     } finally {
       _isLoading = false;
@@ -111,7 +115,8 @@ class DispatchService extends ChangeNotifier {
         if (res.status == 200) {
           return true;
         } else {
-          _errorMessage = res.data?['error'] ?? 'Invalid OTP code.';
+          final rawErr = res.data?['error'] ?? 'Invalid OTP';
+          _errorMessage = ErrorMapper.mapDispatchError(rawErr);
           return false;
         }
       } else {
@@ -119,12 +124,13 @@ class DispatchService extends ChangeNotifier {
         if (otp.trim().length == 6) {
           return true;
         } else {
-          _errorMessage = 'Invalid 6-digit OTP code.';
+          _errorMessage = 'Please enter the 6-digit code shared by the driver.';
           return false;
         }
       }
     } catch (e) {
-      _errorMessage = e.toString();
+      debugPrint('Verify delivery OTP error: $e');
+      _errorMessage = ErrorMapper.mapDispatchError(e);
       return false;
     } finally {
       _isLoading = false;
