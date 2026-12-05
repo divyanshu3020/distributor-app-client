@@ -54,13 +54,25 @@ class DistributorAnalytics {
 
   double get averageOrderValue => totalOrders > 0 ? totalSpent / totalOrders : 0.0;
 
-  /// High-frequency / high-value classification so Admin spots "Gold Fish" buyers immediately
-  bool get isGoldFish => totalOrders >= 6 || totalSpent >= 300000;
+  int get daysSinceLastOrder => DateTime.now().difference(lastOrderDate).inDays;
 
-  String get buyerTier {
-    if (isGoldFish) return 'Gold Fish';
-    if (totalOrders >= 3 || totalSpent >= 120000) return 'High Frequency';
-    return 'Regular';
+  /// Clean business segmentation predicates used for subtle cues and multi-filters
+  bool get isHighFrequency => totalOrders >= 6;
+  bool get isHighOrderValue => averageOrderValue >= 50000 || totalSpent >= 300000;
+  bool get isConsistentBuyer => totalOrders >= 4 && daysSinceLastOrder <= 7;
+  bool get isBulkVolume => totalPackages >= 500;
+  bool get isInactive => daysSinceLastOrder >= 10;
+
+  bool get isPriorityAccount => isHighFrequency || isHighOrderValue;
+
+  List<String> get activeSignals {
+    final signals = <String>[];
+    if (isHighFrequency) signals.add('High Frequency');
+    if (isHighOrderValue) signals.add('High Value');
+    if (isConsistentBuyer) signals.add('Consistent');
+    if (isBulkVolume) signals.add('Bulk Volume');
+    if (isInactive) signals.add('Needs Follow-up');
+    return signals;
   }
 }
 
@@ -85,7 +97,7 @@ class AnalyticsSummary {
     required this.distributors,
   });
 
-  int get goldFishCount => distributors.where((d) => d.isGoldFish).length;
+  int get highFrequencyCount => distributors.where((d) => d.isHighFrequency).length;
 }
 
 class AnalyticsService extends ChangeNotifier {
@@ -118,7 +130,6 @@ class AnalyticsService extends ChangeNotifier {
       debugPrint('Live analytics fallback note: $e');
     }
 
-    // Fallback curated analytics when offline or unauthenticated demo preview
     await Future.delayed(const Duration(milliseconds: 200));
     _summary = _buildFallbackSummary();
     _isLoading = false;
@@ -226,11 +237,11 @@ class AnalyticsService extends ChangeNotifier {
       );
     }
 
-    // Sort highest spent & frequency first (Gold Fish on top)
+    // Default ordering: high-frequency buyers first, tie-broken by spend
     distAnalytics.sort((a, b) {
-      final spentCmp = b.totalSpent.compareTo(a.totalSpent);
-      if (spentCmp != 0) return spentCmp;
-      return b.totalOrders.compareTo(a.totalOrders);
+      final freqCmp = b.totalOrders.compareTo(a.totalOrders);
+      if (freqCmp != 0) return freqCmp;
+      return b.totalSpent.compareTo(a.totalSpent);
     });
 
     return AnalyticsSummary(
@@ -387,7 +398,7 @@ class AnalyticsService extends ChangeNotifier {
         totalOrders: 3,
         totalPackages: 145,
         totalUnits: 1840,
-        totalSpent: 98400.0,
+        totalSpent: 182400.0,
         lastOrderDate: now.subtract(const Duration(days: 7)),
         topProducts: const ['500ml Airtight Spice Jar', 'Royal Plastic Arm Chair'],
         recentOrders: [
@@ -396,7 +407,7 @@ class AnalyticsService extends ChangeNotifier {
             orderDate: now.subtract(const Duration(days: 7)),
             totalPackages: 48,
             totalUnits: 576,
-            grandTotal: 36800.0,
+            grandTotal: 60800.0,
             status: 'delivered',
             vehicleTier: 'Tata Ace / Small Tempo',
           ),
@@ -413,12 +424,12 @@ class AnalyticsService extends ChangeNotifier {
         totalPackages: 32,
         totalUnits: 480,
         totalSpent: 28000.0,
-        lastOrderDate: now.subtract(const Duration(days: 12)),
+        lastOrderDate: now.subtract(const Duration(days: 14)),
         topProducts: const ['1000ml Food Saver Container'],
         recentOrders: [
           DistributorOrderSnapshot(
             orderNumber: 'PO-202611-031',
-            orderDate: now.subtract(const Duration(days: 12)),
+            orderDate: now.subtract(const Duration(days: 14)),
             totalPackages: 32,
             totalUnits: 480,
             grandTotal: 28000.0,
@@ -430,7 +441,7 @@ class AnalyticsService extends ChangeNotifier {
     ];
 
     return AnalyticsSummary(
-      totalRevenue: 1739200.0,
+      totalRevenue: 1823200.0,
       totalOrders: 42,
       totalDistributors: distributors.length,
       pendingQueueUnits: 3450,

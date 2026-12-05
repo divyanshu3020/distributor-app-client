@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../services/analytics_service.dart';
-import 'distributor_leaderboard_screen.dart';
+import 'distributors_directory_screen.dart';
 
 class AdminAnalyticsScreen extends StatelessWidget {
   const AdminAnalyticsScreen({super.key});
@@ -27,12 +27,12 @@ class AdminAnalyticsScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                   ),
                   const SizedBox(height: 12),
-                  // Clickable Distributors & Gold Fish Hero Card
+                  // Clickable Distributors Directory Card
                   GestureDetector(
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => DistributorLeaderboardScreen(
+                          builder: (_) => DistributorsDirectoryScreen(
                             distributors: summary.distributors,
                           ),
                         ),
@@ -63,7 +63,7 @@ class AdminAnalyticsScreen extends StatelessWidget {
                               color: Colors.white.withOpacity(0.14),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.groups_rounded, color: Color(0xFFFCD34D), size: 26),
+                            child: const Icon(Icons.groups_rounded, color: Color(0xFF4ADE80), size: 26),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -87,15 +87,15 @@ class AdminAnalyticsScreen extends StatelessWidget {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFFEF3C7),
+                                        color: const Color(0xFFDCFCE7),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        '${summary.goldFishCount} Gold Fish',
+                                        '${summary.highFrequencyCount} High Freq',
                                         style: const TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w800,
-                                          color: Color(0xFF92400E),
+                                          color: Color(0xFF166534),
                                         ),
                                       ),
                                     ),
@@ -115,8 +115,8 @@ class AdminAnalyticsScreen extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   summary.distributors.isNotEmpty
-                                      ? 'Top Buyer: ${summary.distributors.first.businessName}'
-                                      : 'Tap to inspect buyer frequency & orders',
+                                      ? 'Most Active: ${summary.distributors.first.businessName}'
+                                      : 'Tap to inspect distributor orders & frequency',
                                   style: const TextStyle(fontSize: 11, color: Colors.white70),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
