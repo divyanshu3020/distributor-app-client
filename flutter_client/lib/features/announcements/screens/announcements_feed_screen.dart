@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../services/announcement_service.dart';
 
 class AnnouncementsFeedScreen extends StatelessWidget {
@@ -28,18 +29,28 @@ class AnnouncementsFeedScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(
-        title: const Text('Factory News & Announcements'),
-      ),
-      body: annService.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : annService.announcements.isEmpty
-              ? const Center(child: Text('No announcements posted yet.'))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: annService.announcements.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, idx) {
+      body: Column(
+        children: [
+          SubPageHeader(
+            title: 'Updates',
+            actions: [
+              IconButton(
+                tooltip: 'Refresh Updates',
+                icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
+                onPressed: () => annService.loadAnnouncements(),
+              ),
+            ],
+          ),
+          Expanded(
+            child: annService.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : annService.announcements.isEmpty
+                    ? const Center(child: Text('No announcements posted yet.'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: annService.announcements.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, idx) {
                     final item = annService.announcements[idx];
                     final catColor = _getCategoryColor(item.category);
 
@@ -100,6 +111,9 @@ class AnnouncementsFeedScreen extends StatelessWidget {
                     );
                   },
                 ),
+          ),
+        ],
+      ),
     );
   }
 }

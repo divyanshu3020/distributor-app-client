@@ -6,6 +6,7 @@ import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../notifications/services/notification_service.dart';
 import '../models/app_order.dart';
@@ -429,52 +430,42 @@ class _OrdersPipelineScreenState extends State<OrdersPipelineScreen> {
 
     final bodyContent = Column(
       children: [
-        // Top Filter & Sort Bar
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Active B2B Orders (${filteredOrders.length})',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textMain),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Sorted: ${_sortLabel()} • Stage: ${_statusFilter == 'all' ? 'All Active' : _statusFilter}',
-                      style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+        // Standardized Header Matching All Other Tabs
+        SubPageHeader(
+          title: 'Orders (${filteredOrders.length})',
+          showBackButton: widget.showAppBar,
+          actions: [
+            IconButton(
+              tooltip: _sortAscending ? 'Switch to Descending' : 'Switch to Ascending',
+              icon: Icon(
+                _sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
+                size: 20,
+                color: AppTheme.brandEmerald,
               ),
-              IconButton(
-                tooltip: _sortAscending ? 'Switch to Descending' : 'Switch to Ascending',
-                icon: Icon(
-                  _sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
-                  size: 20,
-                  color: AppTheme.primaryBlue,
-                ),
-                onPressed: () => setState(() => _sortAscending = !_sortAscending),
+              onPressed: () => setState(() => _sortAscending = !_sortAscending),
+            ),
+            IconButton(
+              tooltip: 'Filter & Sort',
+              icon: Icon(
+                Icons.tune,
+                size: 20,
+                color: _statusFilter == 'all' ? const Color(0xFF475569) : AppTheme.brandEmerald,
               ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.tune, size: 16),
-                label: const Text('Filter', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  minimumSize: Size.zero,
-                ),
-                onPressed: _openFilterSortSheet,
+              onPressed: _openFilterSortSheet,
+            ),
+          ],
+          bottom: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Sorted: ${_sortLabel()} • Stage: ${_statusFilter == 'all' ? 'All Active' : _statusFilter}',
+                style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
+            ),
           ),
         ),
-        const Divider(height: 1, color: AppTheme.borderSubtle),
 
         // Orders List
         Expanded(
@@ -513,8 +504,7 @@ class _OrdersPipelineScreenState extends State<OrdersPipelineScreen> {
     if (widget.showAppBar) {
       return Scaffold(
         backgroundColor: AppTheme.backgroundLight,
-        appBar: AppBar(title: const Text('B2B Order Pipeline')),
-        body: bodyContent,
+        body: SafeArea(child: bodyContent),
       );
     }
 

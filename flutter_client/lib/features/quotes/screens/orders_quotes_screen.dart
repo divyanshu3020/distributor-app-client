@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../dispatch_otp/screens/delivery_handshake_screen.dart';
 import '../../ordering_vehicles/models/app_order.dart';
@@ -38,61 +39,33 @@ class OrdersQuotesScreen extends StatelessWidget {
         backgroundColor: AppTheme.backgroundLight,
         body: Column(
           children: [
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (canPop) ...[
-                        IconButton(
-                          icon: const Icon(Icons.arrow_back, color: AppTheme.textMain),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-                      const Expanded(
-                        child: Text(
-                          'My Orders',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.textMain,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Refresh Orders',
-                        icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
-                        onPressed: () {
-                          orderService.loadOrders(
-                            role: profile?.role ?? 'distributor',
-                            userId: distributorId,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  TabBar(
-                    labelColor: AppTheme.brandEmerald,
-                    unselectedLabelColor: AppTheme.textMuted,
-                    indicatorColor: AppTheme.brandEmerald,
-                    indicatorWeight: 2.5,
-                    labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                    tabs: [
-                      Tab(text: 'Live Orders (${liveOrders.length})'),
-                      const Tab(text: 'Order History'),
-                    ],
-                  ),
+            SubPageHeader(
+              title: 'My Orders',
+              showBackButton: canPop,
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh Orders',
+                  icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
+                  onPressed: () {
+                    orderService.loadOrders(
+                      role: profile?.role ?? 'distributor',
+                      userId: distributorId,
+                    );
+                  },
+                ),
+              ],
+              bottom: TabBar(
+                labelColor: AppTheme.brandEmerald,
+                unselectedLabelColor: AppTheme.textMuted,
+                indicatorColor: AppTheme.brandEmerald,
+                indicatorWeight: 2.5,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                tabs: [
+                  Tab(text: 'Live Orders (${liveOrders.length})'),
+                  const Tab(text: 'Order History'),
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppTheme.borderSubtle),
             Expanded(
               child: TabBarView(
                 children: [

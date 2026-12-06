@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../../ordering_vehicles/models/app_order.dart';
 import '../../ordering_vehicles/screens/order_detail_screen.dart';
 import '../../ordering_vehicles/services/order_service.dart';
@@ -23,36 +24,20 @@ class StaffDispatchScreen extends StatelessWidget {
         backgroundColor: AppTheme.backgroundLight,
         body: Column(
           children: [
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Dispatch Line-Up & History',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textMain),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'Track trucks currently in transit and deliveries verified via OTP.',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                  ),
-                  const SizedBox(height: 10),
-                  TabBar(
-                    labelColor: AppTheme.primaryBlue,
-                    unselectedLabelColor: AppTheme.textMuted,
-                    indicatorColor: AppTheme.primaryBlue,
-                    labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                    tabs: [
-                      Tab(text: 'Dispatched (${activeDispatches.length})'),
-                      const Tab(text: 'Delivered'),
-                    ],
-                  ),
+            SubPageHeader(
+              title: 'Dispatch',
+              bottom: TabBar(
+                labelColor: AppTheme.brandEmerald,
+                unselectedLabelColor: AppTheme.textMuted,
+                indicatorColor: AppTheme.brandEmerald,
+                indicatorWeight: 2.5,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                tabs: [
+                  Tab(text: 'Dispatched (${activeDispatches.length})'),
+                  const Tab(text: 'Delivered'),
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppTheme.borderSubtle),
             Expanded(
               child: TabBarView(
                 children: [

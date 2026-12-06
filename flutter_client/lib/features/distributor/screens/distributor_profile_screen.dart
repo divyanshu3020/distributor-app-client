@@ -6,6 +6,7 @@ import '../../../core/services/media_upload_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../../../core/widgets/tag_factory.dart';
 import '../../../core/widgets/top_toast.dart';
 import '../../auth_rbac/models/user_profile.dart';
@@ -55,45 +56,7 @@ class DistributorProfileScreen extends StatelessWidget {
       backgroundColor: AppTheme.backgroundLight,
       body: Column(
         children: [
-          // Unified Clean Header (Matches Catalog, Cart, My Orders)
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Profile',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textMain,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.edit_outlined, size: 15, color: AppTheme.brandEmerald),
-                  label: const Text(
-                    'Edit Profile',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.brandEmerald,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppTheme.brandEmerald),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    minimumSize: Size.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () => _openEditProfileSheet(context, authService, profile),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: AppTheme.borderSubtle),
+          const SubPageHeader(title: 'Profile'),
 
           Expanded(
             child: SingleChildScrollView(
@@ -208,20 +171,16 @@ class DistributorProfileScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            InkWell(
-                              onTap: () => _openEditProfileSheet(context, authService, profile),
-                              borderRadius: BorderRadius.circular(6),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                child: Text(
-                                  'Update',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.brandEmerald,
-                                  ),
-                                ),
+                            IconButton(
+                              tooltip: 'Update Details',
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 19,
+                                color: AppTheme.brandEmerald,
                               ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () => _openEditProfileSheet(context, authService, profile),
                             ),
                           ],
                         ),
@@ -544,7 +503,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   late final TextEditingController _gstCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _addressCtrl;
-  late final TextEditingController _avatarUrlCtrl;
 
   String? _avatarValue;
   bool _clearAvatar = false;
@@ -561,9 +519,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _phoneCtrl = TextEditingController(text: p?.phone ?? '');
     _addressCtrl = TextEditingController(text: p?.address ?? '');
     _avatarValue = p?.avatarUrl;
-    _avatarUrlCtrl = TextEditingController(
-      text: (_avatarValue != null && _avatarValue!.startsWith('http')) ? _avatarValue : '',
-    );
   }
 
   @override
@@ -574,7 +529,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _gstCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
-    _avatarUrlCtrl.dispose();
     super.dispose();
   }
 
@@ -586,13 +540,12 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       setState(() {
         _avatarValue = dataUri;
         _clearAvatar = false;
-        _avatarUrlCtrl.clear();
       });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not pick image from device. You can also paste an image link below.'),
+          content: Text('Could not pick image from device. Please check permissions and try again.'),
           backgroundColor: AppTheme.alertRed,
         ),
       );
@@ -603,9 +556,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
 
-    final urlText = _avatarUrlCtrl.text.trim();
-    final finalAvatar = urlText.isNotEmpty ? urlText : _avatarValue;
-
     final ok = await widget.authService.updateProfile(
       fullName: _nameCtrl.text,
       businessName: _companyCtrl.text,
@@ -613,8 +563,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       gstNumber: _gstCtrl.text,
       phone: _phoneCtrl.text,
       address: _addressCtrl.text,
-      avatarUrl: finalAvatar,
-      clearAvatar: _clearAvatar && urlText.isEmpty,
+      avatarUrl: _clearAvatar ? null : _avatarValue,
+      clearAvatar: _clearAvatar,
     );
 
     if (!mounted) return;
@@ -732,7 +682,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                                     setState(() {
                                       _avatarValue = null;
                                       _clearAvatar = true;
-                                      _avatarUrlCtrl.clear();
                                     });
                                   },
                                   child: const Text('Remove', style: TextStyle(fontSize: 12)),
@@ -795,13 +744,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                       maxLines: 3,
                       prefixIcon: const Icon(Icons.location_on_outlined),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Delivery address is required' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    CustomTextField(
-                      controller: _avatarUrlCtrl,
-                      label: 'Or Paste Profile Image URL (Optional)',
-                      hint: 'https://...',
-                      prefixIcon: const Icon(Icons.link_outlined),
                     ),
                     const SizedBox(height: 22),
                     CustomButton(

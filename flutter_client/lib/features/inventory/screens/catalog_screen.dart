@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/widgets/product_image_box.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../../../core/widgets/tag_factory.dart';
 import '../../../core/widgets/top_toast.dart';
 import '../../ordering_vehicles/screens/cart_screen.dart';
@@ -121,46 +122,29 @@ class _CatalogScreenState extends State<CatalogScreen> {
         children: [
           Column(
             children: [
-              // Unified Pinned Header: Products + Search Button + Refresh Button + Category Chips
-              Container(
-                color: Colors.white,
-                child: Column(
+              // Unified SubPageHeader: Products + Search + Refresh + Collapsible Search + Category Chips
+              SubPageHeader(
+                title: 'Products',
+                actions: [
+                  IconButton(
+                    tooltip: _showSearchBar ? 'Hide Search' : 'Search Products',
+                    icon: Icon(
+                      _searchPinnedOpen && _isScrolled ? Icons.close : Icons.search,
+                      color: _searchPinnedOpen || _searchQuery.isNotEmpty
+                          ? AppTheme.brandEmerald
+                          : const Color(0xFF475569),
+                    ),
+                    onPressed: _toggleSearch,
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh Catalog',
+                    icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
+                    onPressed: () => inventoryService.loadProducts(),
+                  ),
+                ],
+                bottom: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Products',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textMain,
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: _showSearchBar ? 'Hide Search' : 'Search Products',
-                            icon: Icon(
-                              _searchPinnedOpen && _isScrolled ? Icons.close : Icons.search,
-                              color: _searchPinnedOpen || _searchQuery.isNotEmpty
-                                  ? AppTheme.brandEmerald
-                                  : const Color(0xFF475569),
-                            ),
-                            onPressed: _toggleSearch,
-                          ),
-                          IconButton(
-                            tooltip: 'Refresh Catalog',
-                            icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
-                            onPressed: () => inventoryService.loadProducts(),
-                          ),
-                        ],
-                      ),
-                    ),
-
                     // Collapsible Search Bar (folds away smoothly while scrolling down)
                     AnimatedSize(
                       duration: const Duration(milliseconds: 220),
@@ -246,7 +230,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         ),
                       ),
                     ),
-                    const Divider(height: 1, color: AppTheme.borderSubtle),
                   ],
                 ),
               ),

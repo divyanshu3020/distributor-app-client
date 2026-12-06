@@ -5,6 +5,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/product_image_box.dart';
+import '../../../core/widgets/sub_page_header.dart';
 import '../../../core/widgets/tag_factory.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../notifications/services/notification_service.dart';
@@ -58,63 +59,18 @@ class _CartScreenState extends State<CartScreen> {
       backgroundColor: AppTheme.backgroundLight,
       body: Column(
         children: [
-          // Clean Header Matching Catalog Screen (Just "Cart")
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            child: Row(
-              children: [
-                if (canPop) ...[
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: AppTheme.textMain),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Cart',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textMain,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      if (!cartService.isEmpty)
-                        Text(
-                          '${cartService.itemCount} ${cartService.itemCount == 1 ? 'item' : 'items'} • ${cartService.totalPackages} pkgs (${cartService.totalUnits} pcs)',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textMuted,
-                          ),
-                        ),
-                    ],
-                  ),
+          SubPageHeader(
+            title: 'Cart',
+            showBackButton: canPop,
+            actions: [
+              if (!cartService.isEmpty)
+                IconButton(
+                  tooltip: 'Clear Cart',
+                  icon: const Icon(Icons.delete_sweep_outlined, color: AppTheme.alertRed),
+                  onPressed: () => cartService.clearCart(),
                 ),
-                if (!cartService.isEmpty)
-                  TextButton.icon(
-                    icon: const Icon(Icons.delete_sweep_outlined, size: 17, color: AppTheme.alertRed),
-                    label: const Text(
-                      'Clear',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.alertRed,
-                      ),
-                    ),
-                    onPressed: () => cartService.clearCart(),
-                  ),
-              ],
-            ),
+            ],
           ),
-          const Divider(height: 1, color: AppTheme.borderSubtle),
 
           Expanded(
             child: cartService.isEmpty
@@ -197,7 +153,7 @@ class _CartScreenState extends State<CartScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          DateFormatter.formatDate(DateTime.now()),
+                                          '${DateFormatter.formatDate(DateTime.now())} • ${cartService.itemCount} items (${cartService.totalPackages} pkgs)',
                                           style: const TextStyle(
                                             fontSize: 11,
                                             color: Color(0xFF94A3B8),
