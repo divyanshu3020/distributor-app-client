@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../ordering_vehicles/screens/orders_pipeline_screen.dart';
 import '../services/analytics_service.dart';
 import 'distributors_directory_screen.dart';
 
@@ -145,11 +146,22 @@ class AdminAnalyticsScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _buildKpiCard(
-                          title: 'B2B Orders',
-                          value: '${summary.totalOrders}',
-                          icon: Icons.receipt_long_outlined,
-                          color: const Color(0xFF059669),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const OrdersPipelineScreen(showAppBar: true),
+                              ),
+                            );
+                          },
+                          child: _buildKpiCard(
+                            title: 'B2B Orders',
+                            value: '${summary.totalOrders}',
+                            icon: Icons.receipt_long_outlined,
+                            color: const Color(0xFF059669),
+                            subtitle: 'Tap to manage pipeline',
+                          ),
                         ),
                       ),
                     ],

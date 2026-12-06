@@ -13,6 +13,7 @@ import 'features/dispatch_otp/services/dispatch_service.dart';
 import 'features/inventory/services/inventory_service.dart';
 import 'features/notifications/services/notification_service.dart';
 import 'features/ordering_vehicles/services/cart_service.dart';
+import 'features/ordering_vehicles/services/order_service.dart';
 import 'features/quotes/services/quote_service.dart';
 
 void main() async {
@@ -38,6 +39,7 @@ class BhagwatiDistributorApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthService()),
         ChangeNotifierProvider(create: (_) => InventoryService()),
         ChangeNotifierProvider(create: (_) => CartService()),
+        ChangeNotifierProvider(create: (_) => OrderService()),
         ChangeNotifierProvider(create: (_) => QuoteService()),
         ChangeNotifierProvider(create: (_) => DispatchService()),
         ChangeNotifierProvider(create: (_) => AnnouncementService()),

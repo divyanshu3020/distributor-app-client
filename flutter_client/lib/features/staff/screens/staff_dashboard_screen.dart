@@ -5,6 +5,8 @@ import '../../auth_rbac/services/auth_service.dart';
 import '../../dispatch_otp/screens/staff_dispatch_screen.dart';
 import '../../inventory/screens/stock_management_screen.dart';
 import '../../inventory/services/inventory_service.dart';
+import '../../ordering_vehicles/screens/orders_pipeline_screen.dart';
+import '../../ordering_vehicles/services/order_service.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key});
@@ -18,6 +20,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
   final List<Widget> _screens = const [
     StockManagementScreen(),
+    OrdersPipelineScreen(),
     StaffDispatchScreen(),
   ];
 
@@ -44,9 +47,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Refresh Inventory',
+            tooltip: 'Refresh Data',
             icon: const Icon(Icons.refresh),
-            onPressed: () => context.read<InventoryService>().loadProducts(),
+            onPressed: () {
+              context.read<InventoryService>().loadProducts();
+              final profile = authService.currentProfile;
+              if (profile != null) {
+                context.read<OrderService>().loadOrders(role: profile.role, userId: profile.id);
+              }
+            },
           ),
           IconButton(
             tooltip: 'Switch Preview Role',
@@ -83,9 +92,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               label: 'Stock & Media',
             ),
             BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long_outlined),
+              activeIcon: Icon(Icons.receipt_long),
+              label: 'Orders',
+            ),
+            BottomNavigationBarItem(
               icon: Icon(Icons.local_shipping_outlined),
               activeIcon: Icon(Icons.local_shipping),
-              label: 'Dispatch Entry',
+              label: 'Dispatch',
             ),
           ],
         ),

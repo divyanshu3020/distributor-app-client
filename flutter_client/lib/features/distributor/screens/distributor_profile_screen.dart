@@ -199,8 +199,8 @@ class DistributorProfileScreen extends StatelessWidget {
                       ),
                       child: const Icon(Icons.receipt_long_outlined, color: Color(0xFF166534), size: 20),
                     ),
-                    title: const Text('Quotation History & PDF Downloads', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('View locked factory quotes and print PDF invoices', style: TextStyle(fontSize: 11)),
+                    title: const Text('Order History & Quotations', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    subtitle: const Text('View delivered orders and print PDF quotations', style: TextStyle(fontSize: 11)),
                     trailing: const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
                     onTap: () {
                       if (onNavigateTab != null) {

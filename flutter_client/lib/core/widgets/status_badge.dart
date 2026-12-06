@@ -22,7 +22,7 @@ class StatusBadge extends StatelessWidget {
       case 'confirmed':
         bg = const Color(0xFFE0F2FE);
         fg = const Color(0xFF0369A1);
-        label = 'Order Confirmed';
+        label = 'Confirmed';
         icon = Icons.check_circle_outline;
         break;
       case 'in_production':
@@ -34,8 +34,14 @@ class StatusBadge extends StatelessWidget {
       case 'packing':
         bg = const Color(0xFFEDE9FE);
         fg = const Color(0xFF6D28D9);
-        label = 'Packing Goods';
+        label = 'Packing';
         icon = Icons.inventory_2_outlined;
+        break;
+      case 'loading':
+        bg = const Color(0xFFFFEDD5);
+        fg = const Color(0xFFC2410C);
+        label = 'Loading';
+        icon = Icons.move_to_inbox_outlined;
         break;
       case 'dispatched':
         bg = const Color(0xFFDCFCE7);
@@ -78,15 +84,14 @@ class StatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 5),
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: fg,
-              letterSpacing: 0.1,
             ),
           ),
         ],

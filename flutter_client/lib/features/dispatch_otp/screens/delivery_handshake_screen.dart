@@ -4,16 +4,21 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/status_badge.dart';
+import '../../notifications/services/notification_service.dart';
+import '../../ordering_vehicles/models/app_order.dart';
+import '../../ordering_vehicles/services/order_service.dart';
 import '../services/dispatch_service.dart';
 
 class DeliveryHandshakeScreen extends StatefulWidget {
   final String orderId;
   final String orderNumber;
+  final AppOrder? initialOrder;
 
   const DeliveryHandshakeScreen({
     super.key,
     required this.orderId,
     required this.orderNumber,
+    this.initialOrder,
   });
 
   @override
@@ -22,7 +27,7 @@ class DeliveryHandshakeScreen extends StatefulWidget {
 
 class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
   bool _otpDispatched = false;
-  String _maskedPhone = '+91 98*** **345';
+  String? _maskedPhone;
   String? _demoOtp;
   final TextEditingController _otpController = TextEditingController();
   bool _deliveryCompleted = false;
@@ -33,21 +38,42 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
     super.dispose();
   }
 
-  void _acknowledgeArrival() async {
+  AppOrder? _resolveLiveOrder(OrderService orderService) {
+    for (final o in orderService.allOrders) {
+      if (o.id == widget.orderId || o.orderNumber == widget.orderNumber) {
+        return o;
+      }
+    }
+    return widget.initialOrder;
+  }
+
+  String _maskPhone(String? phone) {
+    if (phone == null || phone.trim().length < 6) return 'Assigned Driver Phone';
+    final trimmed = phone.trim();
+    return '${trimmed.substring(0, 6)}***${trimmed.substring(trimmed.length - 3)}';
+  }
+
+  void _acknowledgeArrival(AppOrder? liveOrder) async {
     final dispatchService = context.read<DispatchService>();
-    final result = await dispatchService.acknowledgeArrivalAndSendOtp(widget.orderId);
+    final orderService = context.read<OrderService>();
+
+    final result = await dispatchService.acknowledgeArrivalAndSendOtp(
+      widget.orderId,
+      driverPhone: liveOrder?.driverPhone,
+    );
 
     if (!mounted) return;
 
     if (result != null) {
+      orderService.markOtpSent(widget.orderId);
       setState(() {
         _otpDispatched = true;
-        _maskedPhone = result['driverPhoneMasked'] ?? _maskedPhone;
-        _demoOtp = result['demoOtp'];
+        _maskedPhone = result['driverPhoneMasked']?.toString() ?? _maskPhone(liveOrder?.driverPhone);
+        _demoOtp = result['demoOtp']?.toString();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('OTP sent to driver\'s phone ($_maskedPhone)!'),
+          content: Text('OTP sent to driver\'s phone (${_maskedPhone ?? 'Registered Phone'})!'),
           backgroundColor: AppTheme.successGreen,
         ),
       );
@@ -74,6 +100,9 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
     }
 
     final dispatchService = context.read<DispatchService>();
+    final orderService = context.read<OrderService>();
+    final notifService = context.read<NotificationService>();
+
     final success = await dispatchService.verifyOtpAndCompleteDelivery(
       orderId: widget.orderId,
       otp: otp,
@@ -82,6 +111,7 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
     if (!mounted) return;
 
     if (success) {
+      orderService.markDelivered(widget.orderId, notificationService: notifService);
       setState(() {
         _deliveryCompleted = true;
       });
@@ -98,11 +128,32 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
   @override
   Widget build(BuildContext context) {
     final dispatchService = context.watch<DispatchService>();
+    final orderService = context.watch<OrderService>();
+    final liveOrder = _resolveLiveOrder(orderService);
+
+    final effectiveStatus = _deliveryCompleted
+        ? 'delivered'
+        : (_otpDispatched ? 'out_for_delivery' : (liveOrder?.status ?? 'confirmed'));
+
+    final isDelivered = effectiveStatus.toLowerCase() == 'delivered';
+    final isDispatchedReady =
+        effectiveStatus.toLowerCase() == 'dispatched' || effectiveStatus.toLowerCase() == 'out_for_delivery';
+    final isStep1Done = _otpDispatched || effectiveStatus.toLowerCase() == 'out_for_delivery';
+
+    final vehicleDisplay = (liveOrder?.vehicleNumber != null && liveOrder!.vehicleNumber!.trim().isNotEmpty)
+        ? '${liveOrder.vehicleNumber} (${liveOrder.vehicleTierName})'
+        : (liveOrder?.vehicleTierName ?? 'Pending Vehicle Assignment');
+
+    final driverDisplay = (liveOrder?.driverName != null && liveOrder!.driverName!.trim().isNotEmpty)
+        ? '${liveOrder.driverName}${liveOrder.driverPhone != null ? ' (${liveOrder.driverPhone})' : ''}'
+        : 'Driver details will appear once dispatched by plant staff';
+
+    final maskedPhoneDisplay = _maskedPhone ?? _maskPhone(liveOrder?.driverPhone);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
-        title: Text('Track Order #${widget.orderNumber}'),
+        title: Text('Delivery Handshake #${widget.orderNumber}'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -123,29 +174,45 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Order #${widget.orderNumber}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.primaryDark),
+                      Expanded(
+                        child: Text(
+                          'Order #${widget.orderNumber}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.primaryDark),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      StatusBadge(status: _deliveryCompleted ? 'delivered' : (_otpDispatched ? 'out_for_delivery' : 'dispatched')),
+                      const SizedBox(width: 8),
+                      StatusBadge(status: effectiveStatus),
                     ],
                   ),
                   const SizedBox(height: 12),
                   const Divider(color: AppTheme.borderSubtle),
                   const SizedBox(height: 10),
-                  const Row(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.local_shipping, size: 18, color: AppTheme.primaryBlue),
-                      SizedBox(width: 8),
-                      Text('Assigned Vehicle: MH 04 GD 4521 (14ft Full Truck)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      const Icon(Icons.local_shipping, size: 18, color: AppTheme.primaryBlue),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Vehicle: $vehicleDisplay',
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.textMain),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Row(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.person_pin, size: 18, color: AppTheme.textMuted),
-                      SizedBox(width: 8),
-                      Text('Driver: Ramesh Yadav (+91 98765 12345)', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+                      const Icon(Icons.person_pin, size: 18, color: AppTheme.textMuted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Driver: $driverDisplay',
+                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -153,7 +220,7 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
             ),
             const SizedBox(height: 24),
 
-            if (_deliveryCompleted) ...[
+            if (isDelivered) ...[
               // Delivery Completed Certificate
               Container(
                 width: double.infinity,
@@ -170,13 +237,15 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
                     const Text(
                       'Delivery Verified & Complete!',
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Clearance SMS Dispatched to Driver:',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF15803D)),
+                      'This order has been moved to your Order History and marked Delivered on factory dashboards.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF15803D)),
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -192,53 +261,91 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
                     ),
                     const SizedBox(height: 20),
                     CustomButton(
-                      text: 'Return to Catalog',
+                      text: 'Done & Back to Orders',
                       onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
                     ),
                   ],
                 ),
               ),
+            ] else if (!isDispatchedReady) ...[
+              // Locked Gate until order reaches Dispatched status
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceWhite,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFEF3C7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.lock_clock_outlined, size: 32, color: Color(0xFFD97706)),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'OTP Handshake Unlocks After Dispatch',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textMain),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Your order #${widget.orderNumber} is currently in "$effectiveStatus" stage. Once plant staff assigns the driver and marks it Dispatched, you can trigger the driver arrival OTP here.',
+                      style: const TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.4),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
             ] else ...[
-              // Handshake Steps
+              // Handshake Steps (Strictly 2 Steps)
               const Text(
-                'Delivery Handshake Flow (No Driver App)',
+                '2-Step Delivery OTP Handshake',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textMain),
               ),
               const SizedBox(height: 6),
               const Text(
-                'Follow these simple steps when the delivery vehicle arrives at your warehouse.',
+                'Step 1 triggers the OTP to your assigned driver. Step 2 verifies the code with the driver to complete delivery.',
                 style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
               ),
               const SizedBox(height: 16),
 
-              // Step 1: Acknowledge Arrival
+              // Step 1: Trigger OTP on Driver Arrival
               _buildStepCard(
                 stepNumber: '1',
-                title: 'Driver Arrival Trigger',
-                description: 'When the delivery truck pulls in, tap "Acknowledge Arrival" below. This sends a secure 6-digit OTP directly to the driver\'s phone via SMS.',
-                isDone: _otpDispatched,
-                child: !_otpDispatched
+                title: 'Trigger OTP on Driver Arrival',
+                description:
+                    'When the delivery vehicle pulls in, tap below to send a 6-digit OTP to ${liveOrder?.driverName ?? 'the driver'} ($maskedPhoneDisplay).',
+                isDone: isStep1Done,
+                isActive: !isStep1Done,
+                child: !isStep1Done
                     ? Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: CustomButton(
-                          text: 'Acknowledge Driver Arrival',
+                          text: 'Send OTP to Driver',
                           icon: Icons.notifications_active_outlined,
                           isLoading: dispatchService.isLoading,
-                          onPressed: _acknowledgeArrival,
+                          onPressed: () => _acknowledgeArrival(liveOrder),
                         ),
                       )
                     : null,
               ),
               const SizedBox(height: 14),
 
-              // Step 2: Ask Driver for OTP & Enter Code
+              // Step 2: Enter Verbal OTP from Driver
               _buildStepCard(
                 stepNumber: '2',
                 title: 'Enter Verbal Driver OTP',
-                description: 'The driver will read the 6-digit code received on their phone ($_maskedPhone). Enter it below to unlock delivery clearance.',
+                description:
+                    'Ask the driver for the 6-digit OTP sent to $maskedPhoneDisplay and submit below to mark this order delivered.',
                 isDone: _deliveryCompleted,
-                isActive: _otpDispatched,
-                child: _otpDispatched
+                isActive: isStep1Done,
+                child: isStep1Done
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -252,7 +359,7 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                'Demo Mode Note: The driver received OTP: $_demoOtp',
+                                'Demo Preview Note — Driver OTP: $_demoOtp',
                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
                               ),
                             ),
@@ -266,7 +373,7 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
                           ),
                           const SizedBox(height: 14),
                           CustomButton(
-                            text: 'Verify OTP & Accept Goods',
+                            text: 'Verify OTP & Complete Delivery',
                             icon: Icons.check_circle,
                             isLoading: dispatchService.isLoading,
                             onPressed: _verifyOtp,
@@ -296,7 +403,9 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
         color: AppTheme.surfaceWhite,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDone ? const Color(0xFF86EFAC) : (isActive ? AppTheme.primaryBlue.withOpacity(0.4) : AppTheme.borderSubtle),
+          color: isDone
+              ? const Color(0xFF86EFAC)
+              : (isActive ? AppTheme.primaryBlue.withOpacity(0.4) : AppTheme.borderSubtle),
           width: isActive ? 1.5 : 1,
         ),
       ),
@@ -309,7 +418,9 @@ class _DeliveryHandshakeScreenState extends State<DeliveryHandshakeScreen> {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: isDone ? const Color(0xFF16A34A) : (isActive ? AppTheme.primaryBlue : const Color(0xFFE2E8F0)),
+                  color: isDone
+                      ? const Color(0xFF16A34A)
+                      : (isActive ? AppTheme.primaryBlue : const Color(0xFFE2E8F0)),
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,

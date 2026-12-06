@@ -1,7 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/utils/pricing_calculator.dart';
 import '../../inventory/models/product.dart';
+import '../../notifications/services/notification_service.dart';
+import '../models/app_order.dart';
 import '../models/cart_item.dart';
 
 class VehiclePrediction {
@@ -25,9 +29,15 @@ class VehiclePrediction {
 }
 
 class CartService extends ChangeNotifier {
+  static const String _cartStorageKey = 'bhagwati_pending_cart_v1';
+
   final Map<String, CartItem> _items = {};
   bool _isPlacingOrder = false;
   String? _orderError;
+
+  CartService() {
+    restoreCart();
+  }
 
   Map<String, CartItem> get items => _items;
   List<CartItem> get itemList => _items.values.toList();
@@ -137,6 +147,7 @@ class CartService extends ChangeNotifier {
     } else {
       _items[product.id] = CartItem(product: product, packages: packages);
     }
+    _persistCart();
     notifyListeners();
   }
 
@@ -147,18 +158,62 @@ class CartService extends ChangeNotifier {
       } else {
         _items[productId]!.packages = packages;
       }
+      _persistCart();
       notifyListeners();
     }
   }
 
   void removeItem(String productId) {
     _items.remove(productId);
+    _persistCart();
     notifyListeners();
   }
 
   void clearCart() {
     _items.clear();
+    _persistCart();
     notifyListeners();
+  }
+
+  Future<void> _persistCart() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_items.isEmpty) {
+        await prefs.remove(_cartStorageKey);
+        return;
+      }
+      final payload = _items.values
+          .map((item) => {
+                'product': item.product.toJson(),
+                'packages': item.packages,
+              })
+          .toList();
+      await prefs.setString(_cartStorageKey, jsonEncode(payload));
+    } catch (e) {
+      debugPrint('Cart persistence warning: $e');
+    }
+  }
+
+  Future<void> restoreCart() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cartStorageKey);
+      if (raw == null || raw.isEmpty) return;
+
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      _items.clear();
+      for (final entry in decoded) {
+        final map = Map<String, dynamic>.from(entry as Map);
+        final product = Product.fromJson(Map<String, dynamic>.from(map['product'] as Map));
+        final packages = (map['packages'] as int?) ?? 1;
+        if (packages > 0) {
+          _items[product.id] = CartItem(product: product, packages: packages);
+        }
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Cart restore warning: $e');
+    }
   }
 
   // Order caps removed: high-frequency production supports unlimited distributor order volume
@@ -166,6 +221,8 @@ class CartService extends ChangeNotifier {
 
   Future<Map<String, dynamic>?> placeOrder({
     required String distributorId,
+    String distributorName = 'Distributor Partner',
+    NotificationService? notificationService,
     String? deliveryNotes,
   }) async {
     _isPlacingOrder = true;
@@ -186,6 +243,18 @@ class CartService extends ChangeNotifier {
     final hasMadeToOrderSnapshot = hasMadeToOrder;
     final estimatedDispatchSnapshot = estimatedDispatchDate;
     final cartItemsSnapshot = List<CartItem>.from(_items.values);
+    final itemSummaries = cartItemsSnapshot
+        .map((item) => OrderItemSummary(
+              productId: item.product.id,
+              productName: item.product.name,
+              unitPrice: item.product.unitPrice,
+              unitsPerPackage: item.product.unitsPerPackage,
+              quantityPackages: item.packages,
+              quantityUnits: item.totalUnits,
+              totalPrice: item.subtotalApprox,
+              isMadeToOrder: item.isMadeToOrder,
+            ))
+        .toList();
 
     try {
       final sb = SupabaseService.instance;
@@ -197,7 +266,6 @@ class CartService extends ChangeNotifier {
         'subtotal_approx': pricingSnapshot.subtotal,
         'vehicle_tier_id': vehicleTierIdSnapshot,
         'vehicle_fare_approx': pricingSnapshot.vehicleFare,
-        'tax_amount': pricingSnapshot.taxAmount,
         'total_approx': pricingSnapshot.grandTotal,
         'total_packages': packagesSnapshot,
         'total_units': unitsSnapshot,
@@ -208,12 +276,11 @@ class CartService extends ChangeNotifier {
 
       String orderId = 'PO-${now.millisecondsSinceEpoch}';
 
-      if (sb.isInitialized) {
+      if (sb.isInitialized && sb.isAuthenticated) {
         try {
           final orderRes = await sb.orders.insert(orderPayload).select().single();
-          orderId = orderRes['id'];
+          orderId = orderRes['id'].toString();
 
-          // Insert items
           final itemsToInsert = cartItemsSnapshot.map((item) {
             return {
               'order_id': orderId,
@@ -231,26 +298,45 @@ class CartService extends ChangeNotifier {
 
           await sb.orderItems.insert(itemsToInsert);
 
-          // Direct insert quotation record into database
-          await sb.quotations.insert({
-            'quote_number': quoteNumber,
-            'order_id': orderId,
-            'distributor_id': distributorId,
-            'final_subtotal': pricingSnapshot.subtotal,
-            'vehicle_fare': pricingSnapshot.vehicleFare,
-            'tax_amount': pricingSnapshot.taxAmount,
-            'grand_total': pricingSnapshot.grandTotal,
-            'status': 'locked',
-          });
+          // Lock quotation via Edge Function (quotations table has no client insert RLS)
+          try {
+            await sb.client.functions.invoke('generate-quote-pdf', body: {'orderId': orderId});
+          } catch (quoteErr) {
+            debugPrint('Quotation edge sync note: $quoteErr');
+          }
+
+          // Targeted confirmation notification for this distributor only
+          try {
+            await sb.client.functions.invoke('push-notifications', body: {
+              'type': 'stage_update',
+              'userId': distributorId,
+              'orderId': orderId,
+              'orderNumber': orderNumber,
+              'stage': 'confirmed',
+            });
+          } catch (pushErr) {
+            debugPrint('Order confirmation notification warning: $pushErr');
+          }
         } catch (dbErr) {
-          debugPrint('Supabase order insert note (falling back to offline quotation): $dbErr');
+          debugPrint('Supabase order insert note (falling back to offline preview): $dbErr');
         }
+      }
+
+      if (notificationService != null) {
+        notificationService.addTargetedNotification(
+          userId: distributorId,
+          title: 'Order #$orderNumber Confirmed',
+          body: 'Your order #$orderNumber ($packagesSnapshot pkg) is confirmed and queued for dispatch.',
+          type: 'stage_update',
+          metadata: {'order_id': orderId, 'order_number': orderNumber, 'stage': 'confirmed'},
+        );
       }
 
       final resultMap = {
         'orderId': orderId,
         'orderNumber': orderNumber,
         'quoteNumber': quoteNumber,
+        'distributorName': distributorName,
         'subtotal': pricingSnapshot.subtotal,
         'vehicleFare': pricingSnapshot.vehicleFare,
         'taxAmount': pricingSnapshot.taxAmount,
@@ -259,7 +345,9 @@ class CartService extends ChangeNotifier {
         'vehicleTier': vehicleTierNameSnapshot,
         'totalPackages': packagesSnapshot,
         'totalUnits': unitsSnapshot,
+        'hasMadeToOrder': hasMadeToOrderSnapshot,
         'estimatedDispatch': estimatedDispatchSnapshot,
+        'items': itemSummaries,
       };
 
       // Now safe to clear cart
@@ -270,10 +358,22 @@ class CartService extends ChangeNotifier {
       debugPrint('Order placement error: $e');
       _orderError = 'Could not sync order with server; generated local quote preview.';
 
+      final fallbackOrderId = 'PO-${now.millisecondsSinceEpoch}';
+      if (notificationService != null) {
+        notificationService.addTargetedNotification(
+          userId: distributorId,
+          title: 'Order #$orderNumber Confirmed',
+          body: 'Your order #$orderNumber ($packagesSnapshot pkg) is confirmed.',
+          type: 'stage_update',
+          metadata: {'order_id': fallbackOrderId, 'order_number': orderNumber, 'stage': 'confirmed'},
+        );
+      }
+
       final fallbackMap = {
-        'orderId': 'PO-${now.millisecondsSinceEpoch}',
+        'orderId': fallbackOrderId,
         'orderNumber': orderNumber,
         'quoteNumber': quoteNumber,
+        'distributorName': distributorName,
         'subtotal': pricingSnapshot.subtotal,
         'vehicleFare': pricingSnapshot.vehicleFare,
         'taxAmount': pricingSnapshot.taxAmount,
@@ -282,7 +382,9 @@ class CartService extends ChangeNotifier {
         'vehicleTier': vehicleTierNameSnapshot,
         'totalPackages': packagesSnapshot,
         'totalUnits': unitsSnapshot,
+        'hasMadeToOrder': hasMadeToOrderSnapshot,
         'estimatedDispatch': estimatedDispatchSnapshot,
+        'items': itemSummaries,
       };
 
       clearCart();

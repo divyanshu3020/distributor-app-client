@@ -8,11 +8,13 @@ import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/product_image_box.dart';
 import '../../../core/widgets/vehicle_tier_card.dart';
 import '../../auth_rbac/services/auth_service.dart';
+import '../../notifications/services/notification_service.dart';
 import '../../quotes/models/quotation.dart';
 import '../../quotes/screens/quote_detail_screen.dart';
 import '../../quotes/services/quote_service.dart';
 import '../models/app_order.dart';
 import '../services/cart_service.dart';
+import '../services/order_service.dart';
 
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
@@ -418,17 +420,23 @@ class CartScreen extends StatelessWidget {
               onPressed: () async {
                       final profile = authService.currentProfile;
                       final distributorId = profile?.id ?? '00000000-0000-0000-0000-000000000003';
+                      final distributorName = profile?.businessName ?? profile?.fullName ?? 'Distributor Partner';
+                      final notifService = context.read<NotificationService>();
 
                       final result = await cartService.placeOrder(
                         distributorId: distributorId,
+                        distributorName: distributorName,
+                        notificationService: notifService,
                       );
 
                       if (result != null && context.mounted) {
                         final quoteService = context.read<QuoteService>();
+                        final orderService = context.read<OrderService>();
                         final newOrder = AppOrder(
                           id: result['orderId'],
                           orderNumber: result['orderNumber'],
                           distributorId: distributorId,
+                          distributorName: result['distributorName'] as String? ?? distributorName,
                           status: 'confirmed',
                           subtotal: (result['subtotal'] as num).toDouble(),
                           vehicleTierId: cartService.predictedVehicle.tierId,
@@ -438,8 +446,9 @@ class CartScreen extends StatelessWidget {
                           grandTotal: (result['grandTotal'] as num).toDouble(),
                           totalPackages: result['totalPackages'] as int,
                           totalUnits: result['totalUnits'] as int,
-                          hasMadeToOrder: false,
+                          hasMadeToOrder: result['hasMadeToOrder'] as bool? ?? false,
                           estimatedDispatchDate: result['estimatedDispatch'] as DateTime,
+                          items: (result['items'] as List<OrderItemSummary>?) ?? const [],
                           createdAt: DateTime.now(),
                         );
                         final newQuote = Quotation(
@@ -454,6 +463,7 @@ class CartScreen extends StatelessWidget {
                           status: 'locked',
                           createdAt: DateTime.now(),
                         );
+                        orderService.registerNewOrder(newOrder);
                         quoteService.addLocalOrder(newOrder);
                         quoteService.addLocalQuote(newQuote);
 

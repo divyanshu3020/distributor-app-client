@@ -12,6 +12,8 @@ class DispatchService extends ChangeNotifier {
   // Step 1: Staff / Admin enters driver & vehicle info
   Future<bool> assignDispatchDetails({
     required String orderId,
+    String? userId,
+    String? orderNumber,
     required String driverName,
     required String driverPhone,
     required String vehicleNumber,
@@ -24,7 +26,7 @@ class DispatchService extends ChangeNotifier {
 
     try {
       final sb = SupabaseService.instance;
-      if (sb.isInitialized) {
+      if (sb.isInitialized && sb.isAuthenticated) {
         await sb.orders.update({
           'driver_name': driverName,
           'driver_phone': driverPhone,
@@ -34,12 +36,15 @@ class DispatchService extends ChangeNotifier {
           'status': 'dispatched',
         }).eq('id', orderId);
 
-        // Send push notification to distributor
+        // Send targeted push notification to distributor
         try {
           await sb.client.functions.invoke('push-notifications', body: {
             'type': 'stage_update',
             'stage': 'dispatched',
+            if (userId != null) 'userId': userId,
             'orderId': orderId,
+            if (orderNumber != null) 'orderNumber': orderNumber,
+            'driverName': driverName,
             'driverPhone': driverPhone,
             'vehicleNumber': vehicleNumber,
           });
@@ -57,14 +62,17 @@ class DispatchService extends ChangeNotifier {
   }
 
   // Step 3 & 4: Distributor taps "Acknowledge Arrival" -> backend sends OTP to driver's phone
-  Future<Map<String, dynamic>?> acknowledgeArrivalAndSendOtp(String orderId) async {
+  Future<Map<String, dynamic>?> acknowledgeArrivalAndSendOtp(
+    String orderId, {
+    String? driverPhone,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       final sb = SupabaseService.instance;
-      if (sb.isInitialized) {
+      if (sb.isInitialized && sb.isAuthenticated) {
         final res = await sb.client.functions.invoke('send-delivery-otp', body: {
           'orderId': orderId,
         });
@@ -77,11 +85,12 @@ class DispatchService extends ChangeNotifier {
           return null;
         }
       } else {
-        // Mock demo simulation
+        // Mock demo simulation using real driver phone if present
+        final masked = _maskPhone(driverPhone);
         return {
           'success': true,
-          'message': 'Delivery OTP dispatched to driver (+91 98*** **321).',
-          'driverPhoneMasked': '+91 98*** **321',
+          'message': 'Delivery OTP dispatched to driver ($masked).',
+          'driverPhoneMasked': masked,
           'demoOtp': '123456',
         };
       }
@@ -106,7 +115,7 @@ class DispatchService extends ChangeNotifier {
 
     try {
       final sb = SupabaseService.instance;
-      if (sb.isInitialized) {
+      if (sb.isInitialized && sb.isAuthenticated) {
         final res = await sb.client.functions.invoke('verify-delivery-otp', body: {
           'orderId': orderId,
           'otp': otp.trim(),
@@ -136,5 +145,11 @@ class DispatchService extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  String _maskPhone(String? phone) {
+    if (phone == null || phone.trim().length < 6) return '+91 98*** **321';
+    final trimmed = phone.trim();
+    return '${trimmed.substring(0, 6)}***${trimmed.substring(trimmed.length - 3)}';
   }
 }

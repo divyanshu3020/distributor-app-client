@@ -9,6 +9,7 @@ import '../../notifications/screens/notification_center_screen.dart';
 import '../../notifications/services/notification_service.dart';
 import '../../ordering_vehicles/screens/cart_screen.dart';
 import '../../ordering_vehicles/services/cart_service.dart';
+import '../../ordering_vehicles/services/order_service.dart';
 import '../../quotes/screens/orders_quotes_screen.dart';
 import '../../quotes/services/quote_service.dart';
 import 'distributor_profile_screen.dart';
@@ -65,7 +66,9 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
             onPressed: () {
               inventoryService.loadProducts();
               if (profile?.id != null) {
-                quoteService.loadAll(profile!.id);
+                notifService.setActiveUser(profile!.id);
+                context.read<OrderService>().loadOrders(role: profile.role, userId: profile.id);
+                quoteService.loadAll(profile.id);
                 notifService.loadNotifications(profile.id);
               }
             },

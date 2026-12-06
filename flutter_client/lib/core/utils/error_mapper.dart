@@ -82,6 +82,21 @@ class ErrorMapper {
     return 'Could not process delivery update. Please try again.';
   }
 
+  static String mapOrderError(Object error) {
+    final msg = error.toString().toUpperCase();
+
+    if (msg.contains('42501') || msg.contains('FORBIDDEN') || msg.contains('RLS')) {
+      return 'You do not have permission to perform this order action.';
+    }
+    if (msg.contains('401') || msg.contains('UNAUTHORIZED')) {
+      return 'Session expired. Please sign in again to manage orders.';
+    }
+    if (_isNetworkError(msg)) {
+      return 'Connection lost. Please check your internet connection and try again.';
+    }
+    return 'Could not update order right now. Please try again.';
+  }
+
   static bool _isNetworkError(String upperMsg) {
     return upperMsg.contains('SOCKETEXCEPTION') ||
         upperMsg.contains('CLIENTEXCEPTION') ||

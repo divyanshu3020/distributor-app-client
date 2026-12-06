@@ -9,6 +9,8 @@ import '../../auth_rbac/services/auth_service.dart';
 import '../../dispatch_otp/screens/staff_dispatch_screen.dart';
 import '../../inventory/screens/stock_management_screen.dart';
 import '../../inventory/services/inventory_service.dart';
+import '../../ordering_vehicles/screens/orders_pipeline_screen.dart';
+import '../../ordering_vehicles/services/order_service.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -22,6 +24,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   final List<Widget> _screens = const [
     StockManagementScreen(),
+    OrdersPipelineScreen(),
     StaffDispatchScreen(),
     AdminAnnouncementsScreen(),
     AdminAnalyticsScreen(),
@@ -56,6 +59,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               context.read<InventoryService>().loadProducts();
               context.read<AnnouncementService>().loadAnnouncements();
               context.read<AnalyticsService>().loadAnalytics();
+              final profile = authService.currentProfile;
+              if (profile != null) {
+                context.read<OrderService>().loadOrders(role: profile.role, userId: profile.id);
+              }
             },
           ),
           IconButton(
@@ -91,6 +98,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               icon: Icon(Icons.inventory_2_outlined),
               activeIcon: Icon(Icons.inventory_2),
               label: 'Catalog',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long_outlined),
+              activeIcon: Icon(Icons.receipt_long),
+              label: 'Orders',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.local_shipping_outlined),
