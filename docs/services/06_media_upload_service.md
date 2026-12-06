@@ -2,41 +2,44 @@
 
 * **⬅️ Previous:** [05. Inventory Service](./05_inventory_service.md)
 * **➡️ Next:** [07. Edge Fn: R2 Media Signer](./07_r2_media_signer_fn.md)
-* **📁 Source File:** `flutter_client/lib/core/services/media_upload_service.dart`
+* **📁 Source Files:** `flutter_client/lib/core/services/media_upload_service.dart`, `flutter_client/lib/core/widgets/product_image_box.dart`
 
 ---
 
 ### 🎯 Why It Exists
-* Handles on-device image picking + compression (`max 1024x1024`, quality `80%`) on Android and iOS Safari PWA, then uploads compressed bytes directly to Cloudflare R2 via short-lived presigned URLs.
+* Handles on-device image picking + compression (`max 1024x1024`, quality `80%`, `2 MB` hard cap) on Android & iOS Safari PWA, saves unsaved/failed photo drafts locally (`SharedPreferences` / Web `localStorage`) for zero-loss **Retry Upload**, uploads directly to Cloudflare R2 via short-lived presigned URLs, and runs post-DB cleanup safely.
 
 ### 📦 Dependencies
-* **Packages:** `image_picker`, `http`, `dart:typed_data`
-* **Internal:** `SupabaseService` (`isInitialized`, `isAuthenticated`, `client.functions`)
+* **Packages:** `image_picker`, `http`, `shared_preferences`, `dart:convert`, `dart:typed_data`
+* **Internal:** `SupabaseService` (`isInitialized`, `isAuthenticated`, `client.functions`), [`ErrorMapper`](./23_error_mapper.md)
 
 ### ⚙️ Parameters, Getters & Methods
-* `PickedMediaFile` (`bytes`, `contentType`, `fileName`, getter `sizeInKb`): Holds in-memory compressed bytes safely across Mobile & Web (`dart:io`-free).
-* `MediaUploadException(message)`: Typed error surfaced cleanly to Admin/Staff UI.
-* `pickCompressedImage({ImageSource source = ImageSource.gallery})` (`Future<PickedMediaFile?>`): Opens Camera or Gallery, resizes to `1024x1024`, detects MIME (`image/webp`, `image/png`, `image/jpeg`), returns bytes.
-* `uploadProductImage({required String productId, required PickedMediaFile media, String? oldImageUrl})` (`Future<String>`):
-  1. Verifies `sb.isInitialized && sb.isAuthenticated`.
-  2. Invokes Edge Function `r2-media-signer` (`action: 'presign_put'`).
-  3. Sends binary `HTTP PUT` directly to Cloudflare R2 `uploadUrl` with `Content-Type`.
-  4. Returns permanent `publicUrl` (CDN URL) to save in `products.image_url`.
-* `deleteProductMedia(String? imageUrl)` (`Future<void>`): Best-effort invoke of `r2-media-signer` (`action: 'delete_object'`) when Admin deletes a product.
+* `maxFileSizeBytes = 2 * 1024 * 1024` (`2 MB` client-side cap).
+* `PickedMediaFile` (`bytes`, `contentType`, `fileName`, getter `sizeInKb`): Cross-platform in-memory image wrapper (`dart:io`-free).
+* `MediaUploadException(message)`: Mapped, non-technical error shown with Retry button in UI.
+* `pickCompressedImage({ImageSource source = ImageSource.gallery})`: Picks from Camera/Gallery, compresses (`1024px`, `80%`), validates `<= 2 MB`, detects MIME (`webp`/`png`/`jpeg`).
+* `savePendingDraft(String draftKey, PickedMediaFile)` / `loadPendingDraft(draftKey)` / `clearPendingDraft(draftKey)`: Persists base64 photo draft in `SharedPreferences` (Android native / Web `localStorage`) so failed uploads are never lost and restore automatically on reopen.
+* `uploadProductImage({required String productId, required PickedMediaFile media})`: Requests `presign_put` (passing `fileSizeBytes`), `HTTP PUT`s bytes with 30s timeout, returns CDN URL **without deleting old photo yet**.
+* `confirmMediaReplace({required String productId, required String? oldImageUrl})`: Called by `InventoryService` **only after** Postgres saves new `image_url`.
+* `deleteProductMedia(String? imageUrl)`: Admin-only cleanup when deleting a product.
 
 ### 👥 Roles Allowed
-* **Super Admin & Staff:** Pick & upload product images (`presign_put`).
-* **Super Admin Only:** Permanent media deletion (`delete_object`).
-* **Distributor:** Blocked (no access to Admin/Staff media UI + rejected by Edge Function).
+* **Super Admin & Staff:** Pick, save draft, upload, and trigger verified `confirm_replace` cleanup.
+* **Super Admin Only:** Permanent `delete_object` media deletion.
+* **Distributor:** Blocked (UI restricted + rejected by Edge Function).
 
 ### 🔑 Keys & Secrets Required
-* **Zero R2 Keys in Client!** Client only uses user's Supabase JWT to ask the server presigner for a temporary URL.
+* **Zero R2 Keys in Client!** Uses user's Supabase JWT to request temporary 120s signed URLs.
 
-### 🛡️ Security Score: **8 / 10**
-* **Measures:** Zero Cloudflare R2 secrets exposed in APK/PWA; requires active authenticated Supabase session; forces MIME type check; deletes old image URL on replacement to avoid orphan bloat.
+### 🛡️ Security Score: **9 / 10**
+* **Measures:**
+  * Zero R2 secrets in APK/PWA; active Supabase Auth session enforced.
+  * Safe **Upload $\rightarrow$ Save DB $\rightarrow$ Delete Old** order prevents broken catalog links if upload/save fails or user cancels.
+  * Client + server `2 MB` byte cap + strict MIME verification (`jpeg`/`png`/`webp`).
+  * `ErrorMapper.mapMediaError` hides Cloudflare/R2/network internals behind plain user guidance (`"Uploading failed. Please check your internet connection and tap Retry."`).
 * **Possible Outer Attacks:**
-  * Client relies on Edge Function URL signing — if an authorized Staff user pastes a malicious external URL manually into the fallback URL text box in UI, `ProductImageBox` loads it with `Image.network` (mitigated by strict Image widget rendering, not HTML evaluation).
-  * If R2 bucket CORS allows `*`, unauthorized third-party websites cannot still `PUT` without a valid 120s SigV4 presigned signature, though restricting CORS `AllowedOrigins` to the exact PWA origin is recommended.
+  * Draft images temporarily sit in local device storage (`SharedPreferences` / browser `localStorage`) until uploaded or discarded (low risk; non-PII catalog photos, max 2 MB).
+  * If R2 bucket CORS uses `*`, tighten `AllowedOrigins` to your exact PWA domain in production.
 
 ---
 

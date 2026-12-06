@@ -11,7 +11,7 @@
 
 ### 📦 Dependencies
 * **Packages:** `flutter/foundation.dart`
-* **Internal:** `SupabaseService` (`orders`, `client.functions`)
+* **Internal:** `SupabaseService` (`orders`, `client.functions`), [`ErrorMapper`](./23_error_mapper.md)
 * **Edge Functions Invoked:** `push-notifications`, `send-delivery-otp`, `verify-delivery-otp`
 
 ### ⚙️ Parameters, Getters & Methods
@@ -28,7 +28,7 @@
 * Uses `SUPABASE_URL` + `SUPABASE_ANON_KEY` + user JWT.
 
 ### 🛡️ Security Score: **7 / 10**
-* **Measures:** OTP generation, hashing, SMS dispatch, and verification live strictly inside server Edge Functions (`send-delivery-otp` / `verify-delivery-otp`), never in client code when connected.
+* **Measures:** OTP generation, hashing, SMS dispatch, and verification live strictly inside server Edge Functions (`send-delivery-otp` / `verify-delivery-otp`), never in client code when connected; [`ErrorMapper`](./23_error_mapper.md) masks raw OTP/network error details in UI.
 * **Possible Outer Attacks:**
   * **Postgres `orders_update_policy` Too Broad:** RLS allows `distributor_id = auth.uid()` to `UPDATE` `orders` with **no column guard** — a distributor attacking the REST API directly could send `UPDATE orders SET status = 'delivered'` skipping the OTP Edge Function entirely unless a column-guard trigger blocks distributor writes to `status` and `delivered_at`.
   * **Offline Demo Fallback:** When `sb.isInitialized == false`, any 6 digits verify locally.

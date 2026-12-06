@@ -21,7 +21,7 @@
 * Response JSON:
   * `summary`: `totalPackages`, `totalUnits`, `subtotalApprox`, `approxDeliveryFare`, `grandTotalApprox`, `hasMadeToOrder`, `leadDays`, `estimatedDispatchDate`.
   * `vehicleTier`: `id`, `name`, `baseFare`, `minPackages`, `maxPackages`, `description`.
-  * `items`: Evaluated per-item array with `isBelowThreshold`, `isCapExceeded`, `isMadeToOrder`, `currentReadyStock`.
+  * `items`: Evaluated per-item array with `isBelowThreshold`, `isCapExceeded` (always `false` — order caps removed), `isMadeToOrder`, `currentReadyStock`.
 
 ### 👥 Roles Allowed
 * Intended for **Authenticated Distributors / Staff / Admin**, **currently open to any caller with anon key** *(see Security audit below)*.
@@ -30,7 +30,7 @@
 * `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` *(Edge Function server environment)*.
 
 ### 🛡️ Security Score: **5 / 10**
-* **Measures:** Reads canonical `unit_price`, caps, and `vehicle_tiers` directly from Postgres instead of trusting client prices; clamps `packages >= 1` (`Math.max(1, input.packages)`).
+* **Measures:** Reads canonical `unit_price` and `vehicle_tiers` directly from Postgres instead of trusting client prices; clamps `packages >= 1` (`Math.max(1, input.packages)`).
 * **Possible Outer Attacks:**
   * **Missing Auth JWT Check:** Function uses `SUPABASE_SERVICE_ROLE_KEY` directly without checking `Authorization` header or calling `auth.getUser()` — anyone on the internet with the public `SUPABASE_ANON_KEY` can call this endpoint unauthenticated.
   * **Stock Leak (`currentReadyStock`):** Response line 121 returns `currentReadyStock: product.stock_quantity` in JSON, which leaks exact warehouse stock counts if called directly, violating the Distributor UI rule hiding exact numbers.

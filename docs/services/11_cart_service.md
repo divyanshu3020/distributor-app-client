@@ -7,7 +7,7 @@
 ---
 
 ### 🎯 Why It Exists
-* Manages live cart packages, enforces low-stock distributor order caps, predicts vehicle tier & freight automatically by total packages (*katte*), computes dynamic dispatch dates, and commits orders + initial quotations.
+* Manages live cart packages, predicts vehicle tier & freight automatically by total packages (*katte*), computes dynamic dispatch dates, and commits orders + initial quotations (distributor order caps removed to support unlimited high-frequency production).
 
 ### 📦 Dependencies
 * **Packages:** `flutter/foundation.dart`
@@ -20,7 +20,7 @@
 * `predictedVehicle` (`VehiclePrediction`): Matches `totalPackages` to 5 tiers (`1–25` Auto ₹350, `26–60` Tempo ₹850, `61–100` Bolero ₹1,600, `101–220` Truck ₹3,200, `221+` Heavy Container ₹5,800).
 * `pricing` (`PricingBreakdown`) & `grandTotalApprox` (`double`): Computed via `PricingCalculator.compute(...)`.
 * `addItem(Product, int packages)`, `updatePackages(String productId, int packages)`, `removeItem(String productId)`, `clearCart()`.
-* `validateCaps()` (`List<String>`): Flags items where `isBelowThreshold && packages > perDistributorMaxCap`.
+* `validateCaps()` (`List<String>`): Always returns `const []` (distributor order caps removed).
 * `placeOrder({required String distributorId, String? deliveryNotes})`:
   * Snapshots `pricing`, `totalPackages`, `totalUnits`, and items **before** clearing cart.
   * Attempts Supabase inserts (`orders` $\rightarrow$ `order_items` $\rightarrow$ `quotations`); falls back gracefully to offline quote map if DB insert fails (e.g., demo user UUID).
@@ -32,7 +32,7 @@
 * Uses `SUPABASE_URL` + `SUPABASE_ANON_KEY` + user session via `SupabaseService`.
 
 ### 🛡️ Security Score: **5 / 10** *(Client-Side Pricing Trust Risk)*
-* **Measures:** Client cap validation (`validateCaps()`); snapshots order values prior to cart reset; Postgres RLS `orders_insert_policy` scopes `distributor_id = auth.uid()`.
+* **Measures:** Snapshots order values prior to cart reset; Postgres RLS `orders_insert_policy` scopes `distributor_id = auth.uid()`; masks internal DB exceptions in `_orderError`.
 * **Possible Outer Attacks:**
   * **Client Price/Fare Tampering (Important):** `placeOrder` currently inserts `subtotal_approx`, `vehicle_fare_approx`, `total_approx`, and `quotations.grand_total` calculated **on the client** directly into Supabase tables instead of invoking server Edge Functions (`calculate-vehicle-fare` & `generate-quote-pdf`). An attacker with a valid Distributor JWT can bypass the Flutter UI via REST API and submit manipulated low prices/fares unless server triggers/Edge Functions enforce canonical pricing.
   * **Offline Fallback Masking:** Catching DB errors and returning a local quote map helps demo flow, but in production could let a failed order look "confirmed" locally without DB persistence if network fails.

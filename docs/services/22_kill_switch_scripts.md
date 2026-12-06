@@ -1,7 +1,7 @@
 # 22. Kill-Switch Ops Scripts (`lock-app.ps1` / `unlock-app.ps1`)
 
 * **⬅️ Previous:** [21. Analytics Service](./21_analytics_service.md)
-* **➡️ Next (Closes the Loop):** [03. License Service](./03_license_service.md) & [00. Service Index](./00_INDEX.md)
+* **➡️ Next:** [23. Error Mapper](./23_error_mapper.md) *(ops loop controls [03. License Service](./03_license_service.md))*
 * **📁 Source Files:** `scripts/lock-app.ps1`, `scripts/unlock-app.ps1`
 
 ---
@@ -29,10 +29,10 @@
 ### 🛡️ Security Score: **8 / 10**
 * **Measures:** Uses Supabase Secret/Service Role key (bypassing RLS safely from trusted dev machine); saves key out-of-code in `.developer_key`; leaves zero lock credentials inside APK/PWA.
 * **Possible Outer Attacks:**
-  * **Git Commit Risk:** Notice `.gitignore` at repo root should explicitly ignore `scripts/.developer_key` and `*.developer_key` so you never accidentally `git add .` your Secret Key!
+  * **Git Commit Risk:** Root `.gitignore` explicitly blocks `.developer_key` and `**/.developer_key` so interactive keys aren't accidentally staged.
   * **Hardcoded URL inside scripts:** `$SupabaseUrl` is stored in the script; keep repository private or move `$SupabaseUrl` to `.env` if publishing open-source.
   * **Dual Gate Dependency:** Unlocking via `unlock-app.ps1` only clears the remote DB flag; if `LicenseService.trialExpiryDate` has passed, builds still stay locked offline until expiry is extended or removed.
 
 ---
 
-🔄 **Loop Complete — Back to Start:** [00. Service Index](./00_INDEX.md) | [03. License Service](./03_license_service.md)
+➡️ **Next in Chain:** [23. Error Mapper](./23_error_mapper.md)
