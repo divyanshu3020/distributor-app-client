@@ -46,7 +46,7 @@ class StaffDispatchScreen extends StatelessWidget {
                     labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                     tabs: [
                       Tab(text: 'Dispatched (${activeDispatches.length})'),
-                      Tab(text: 'Delivered (${deliveredDispatches.length})'),
+                      const Tab(text: 'Delivered'),
                     ],
                   ),
                 ],

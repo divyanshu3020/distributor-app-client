@@ -29,9 +29,13 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
     final cartService = context.watch<CartService>();
     final notifService = context.watch<NotificationService>();
     final authService = context.watch<AuthService>();
+    final orderService = context.watch<OrderService>();
     final inventoryService = context.read<InventoryService>();
     final quoteService = context.read<QuoteService>();
     final profile = authService.currentProfile;
+    final activeOrderCount = orderService
+        .activeOrdersForDistributor(profile?.id ?? '00000000-0000-0000-0000-000000000003')
+        .length;
 
     final screens = [
       const CatalogScreen(),
@@ -157,9 +161,19 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
               ),
               label: 'Cart',
             ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.local_shipping_outlined),
-              activeIcon: Icon(Icons.local_shipping),
+            BottomNavigationBarItem(
+              icon: Badge(
+                isLabelVisible: activeOrderCount > 0,
+                backgroundColor: AppTheme.primaryBlue,
+                label: Text('$activeOrderCount'),
+                child: const Icon(Icons.local_shipping_outlined),
+              ),
+              activeIcon: Badge(
+                isLabelVisible: activeOrderCount > 0,
+                backgroundColor: AppTheme.primaryBlue,
+                label: Text('$activeOrderCount'),
+                child: const Icon(Icons.local_shipping),
+              ),
               label: 'Orders',
             ),
             const BottomNavigationBarItem(

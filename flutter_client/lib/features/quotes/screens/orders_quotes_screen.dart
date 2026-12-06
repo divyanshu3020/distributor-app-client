@@ -55,7 +55,7 @@ class OrdersQuotesScreen extends StatelessWidget {
             indicatorWeight: 3,
             tabs: [
               Tab(text: 'Live Orders (${liveOrders.length})'),
-              Tab(text: 'Order History (${historyOrders.length})'),
+              const Tab(text: 'Order History'),
             ],
           ),
         ),

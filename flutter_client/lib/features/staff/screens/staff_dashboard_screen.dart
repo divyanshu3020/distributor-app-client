@@ -27,6 +27,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final authService = context.watch<AuthService>();
+    final orderService = context.watch<OrderService>();
+    final inventoryService = context.watch<InventoryService>();
+    final lowStockCount = inventoryService.products.where((p) => p.isBelowThreshold).length;
+    final activeOrdersCount = orderService.pipelineOrders.length;
+    final activeDispatchCount = orderService.activeDispatches.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -85,20 +90,50 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           elevation: 0,
           currentIndex: _currentIndex,
           onTap: (index) => setState(() => _currentIndex = index),
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Icon(Icons.inventory_2_outlined),
-              activeIcon: Icon(Icons.inventory_2),
+              icon: Badge(
+                isLabelVisible: lowStockCount > 0,
+                backgroundColor: const Color(0xFFD97706),
+                label: Text('$lowStockCount'),
+                child: const Icon(Icons.inventory_2_outlined),
+              ),
+              activeIcon: Badge(
+                isLabelVisible: lowStockCount > 0,
+                backgroundColor: const Color(0xFFD97706),
+                label: Text('$lowStockCount'),
+                child: const Icon(Icons.inventory_2),
+              ),
               label: 'Stock & Media',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined),
-              activeIcon: Icon(Icons.receipt_long),
+              icon: Badge(
+                isLabelVisible: activeOrdersCount > 0,
+                backgroundColor: const Color(0xFF0C831F),
+                label: Text('$activeOrdersCount'),
+                child: const Icon(Icons.receipt_long_outlined),
+              ),
+              activeIcon: Badge(
+                isLabelVisible: activeOrdersCount > 0,
+                backgroundColor: const Color(0xFF0C831F),
+                label: Text('$activeOrdersCount'),
+                child: const Icon(Icons.receipt_long),
+              ),
               label: 'Orders',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.local_shipping_outlined),
-              activeIcon: Icon(Icons.local_shipping),
+              icon: Badge(
+                isLabelVisible: activeDispatchCount > 0,
+                backgroundColor: const Color(0xFF0369A1),
+                label: Text('$activeDispatchCount'),
+                child: const Icon(Icons.local_shipping_outlined),
+              ),
+              activeIcon: Badge(
+                isLabelVisible: activeDispatchCount > 0,
+                backgroundColor: const Color(0xFF0369A1),
+                label: Text('$activeDispatchCount'),
+                child: const Icon(Icons.local_shipping),
+              ),
               label: 'Dispatch',
             ),
           ],
