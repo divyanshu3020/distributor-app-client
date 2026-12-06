@@ -4,14 +4,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../announcements/screens/announcements_feed_screen.dart';
 import '../../auth_rbac/services/auth_service.dart';
 import '../../inventory/screens/catalog_screen.dart';
-import '../../inventory/services/inventory_service.dart';
 import '../../notifications/screens/notification_center_screen.dart';
 import '../../notifications/services/notification_service.dart';
 import '../../ordering_vehicles/screens/cart_screen.dart';
 import '../../ordering_vehicles/services/cart_service.dart';
 import '../../ordering_vehicles/services/order_service.dart';
 import '../../quotes/screens/orders_quotes_screen.dart';
-import '../../quotes/services/quote_service.dart';
 import 'distributor_profile_screen.dart';
 
 class DistributorHomeScreen extends StatefulWidget {
@@ -30,15 +28,13 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
     final notifService = context.watch<NotificationService>();
     final authService = context.watch<AuthService>();
     final orderService = context.watch<OrderService>();
-    final inventoryService = context.read<InventoryService>();
-    final quoteService = context.read<QuoteService>();
     final profile = authService.currentProfile;
     final activeOrderCount = orderService
         .activeOrdersForDistributor(profile?.id ?? '00000000-0000-0000-0000-000000000003')
         .length;
 
     final screens = [
-      const CatalogScreen(),
+      CatalogScreen(onOpenCart: () => setState(() => _currentIndex = 1)),
       const CartScreen(),
       const OrdersQuotesScreen(),
       const AnnouncementsFeedScreen(),
@@ -49,6 +45,9 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -63,26 +62,12 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
           ],
         ),
         actions: [
-          // 1. Refresh Button
-          IconButton(
-            tooltip: 'Refresh Data',
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              inventoryService.loadProducts();
-              if (profile?.id != null) {
-                notifService.setActiveUser(profile!.id);
-                context.read<OrderService>().loadOrders(role: profile.role, userId: profile.id);
-                quoteService.loadAll(profile.id);
-                notifService.loadNotifications(profile.id);
-              }
-            },
-          ),
-          // 2. Alerts with Unread Badge moved to top bar
+          // 1. Alerts with Unified Active Badge Color
           IconButton(
             tooltip: 'Alerts & Notifications',
             icon: Badge(
               isLabelVisible: notifService.unreadCount > 0,
-              backgroundColor: const Color(0xFFDC2626),
+              backgroundColor: AppTheme.badgeColor,
               label: Text('${notifService.unreadCount}'),
               child: const Icon(Icons.notifications_outlined),
             ),
@@ -92,7 +77,7 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
               );
             },
           ),
-          // 3. Switch Preview Role
+          // 2. Switch Preview Role
           IconButton(
             tooltip: 'Switch Preview Role',
             icon: const Icon(Icons.swap_horiz),
@@ -149,13 +134,13 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
             BottomNavigationBarItem(
               icon: Badge(
                 isLabelVisible: cartService.itemCount > 0,
-                backgroundColor: const Color(0xFF0C831F),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('${cartService.itemCount}'),
                 child: const Icon(Icons.shopping_cart_outlined),
               ),
               activeIcon: Badge(
                 isLabelVisible: cartService.itemCount > 0,
-                backgroundColor: const Color(0xFF0C831F),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('${cartService.itemCount}'),
                 child: const Icon(Icons.shopping_cart),
               ),
@@ -164,13 +149,13 @@ class _DistributorHomeScreenState extends State<DistributorHomeScreen> {
             BottomNavigationBarItem(
               icon: Badge(
                 isLabelVisible: activeOrderCount > 0,
-                backgroundColor: AppTheme.primaryBlue,
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$activeOrderCount'),
                 child: const Icon(Icons.local_shipping_outlined),
               ),
               activeIcon: Badge(
                 isLabelVisible: activeOrderCount > 0,
-                backgroundColor: AppTheme.primaryBlue,
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$activeOrderCount'),
                 child: const Icon(Icons.local_shipping),
               ),

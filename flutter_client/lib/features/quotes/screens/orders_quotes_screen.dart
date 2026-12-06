@@ -29,51 +29,89 @@ class OrdersQuotesScreen extends StatelessWidget {
     final liveOrders = orderService.activeOrdersForDistributor(distributorId);
     final historyOrders = orderService.historyOrdersForDistributor(distributorId);
 
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
+
     return DefaultTabController(
       length: 2,
       initialIndex: initialTabIndex.clamp(0, 1),
       child: Scaffold(
         backgroundColor: AppTheme.backgroundLight,
-        appBar: AppBar(
-          title: const Text('My Orders'),
-          actions: [
-            IconButton(
-              tooltip: 'Refresh Orders',
-              icon: const Icon(Icons.refresh),
-              onPressed: () {
-                orderService.loadOrders(
-                  role: profile?.role ?? 'distributor',
-                  userId: distributorId,
-                );
-              },
-            ),
-          ],
-          bottom: TabBar(
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white60,
-            indicatorColor: AppTheme.accentAmber,
-            indicatorWeight: 3,
-            tabs: [
-              Tab(text: 'Live Orders (${liveOrders.length})'),
-              const Tab(text: 'Order History'),
-            ],
-          ),
-        ),
-        body: TabBarView(
+        body: Column(
           children: [
-            _OrderListTab(
-              orders: liveOrders,
-              isHistoryTab: false,
-              emptyIcon: Icons.local_shipping_outlined,
-              emptyTitle: 'No active orders right now',
-              emptySubtitle: 'Orders you confirm from the Cart will appear here with live factory updates.',
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (canPop) ...[
+                        IconButton(
+                          icon: const Icon(Icons.arrow_back, color: AppTheme.textMain),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      const Expanded(
+                        child: Text(
+                          'My Orders',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textMain,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh Orders',
+                        icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
+                        onPressed: () {
+                          orderService.loadOrders(
+                            role: profile?.role ?? 'distributor',
+                            userId: distributorId,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  TabBar(
+                    labelColor: AppTheme.brandEmerald,
+                    unselectedLabelColor: AppTheme.textMuted,
+                    indicatorColor: AppTheme.brandEmerald,
+                    indicatorWeight: 2.5,
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    tabs: [
+                      Tab(text: 'Live Orders (${liveOrders.length})'),
+                      const Tab(text: 'Order History'),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            _OrderListTab(
-              orders: historyOrders,
-              isHistoryTab: true,
-              emptyIcon: Icons.history_outlined,
-              emptyTitle: 'No completed orders yet',
-              emptySubtitle: 'Delivered orders verified via OTP handshake automatically move here.',
+            const Divider(height: 1, color: AppTheme.borderSubtle),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _OrderListTab(
+                    orders: liveOrders,
+                    isHistoryTab: false,
+                    emptyIcon: Icons.local_shipping_outlined,
+                    emptyTitle: 'No active orders right now',
+                    emptySubtitle: 'Orders you confirm from the Cart will appear here with live factory updates.',
+                  ),
+                  _OrderListTab(
+                    orders: historyOrders,
+                    isHistoryTab: true,
+                    emptyIcon: Icons.history_outlined,
+                    emptyTitle: 'No completed orders yet',
+                    emptySubtitle: 'Delivered orders verified via OTP handshake automatically move here.',
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../models/announcement.dart';
 import '../services/announcement_service.dart';
 
 class AnnouncementsFeedScreen extends StatelessWidget {

@@ -28,15 +28,18 @@ class CustomButton extends StatelessWidget {
     Color bgColor;
     Color fgColor;
     BorderSide borderSide = BorderSide.none;
+    Gradient? bgGradient;
 
     switch (variant) {
       case ButtonVariant.primary:
-        bgColor = AppTheme.primaryBlue;
+        bgColor = AppTheme.brandEmerald;
         fgColor = Colors.white;
+        bgGradient = AppTheme.brandGradient;
         break;
       case ButtonVariant.secondary:
         bgColor = AppTheme.primaryDark;
         fgColor = Colors.white;
+        bgGradient = AppTheme.heroGradient;
         break;
       case ButtonVariant.outline:
         bgColor = Colors.transparent;
@@ -49,7 +52,7 @@ class CustomButton extends StatelessWidget {
         break;
     }
 
-    Widget content = isLoading
+    final Widget content = isLoading
         ? SizedBox(
             height: 20,
             width: 20,
@@ -66,37 +69,69 @@ class CustomButton extends StatelessWidget {
                 Icon(icon, size: 18, color: fgColor),
                 const SizedBox(width: 8),
               ],
-              Text(
-                text,
-                style: TextStyle(
-                  color: fgColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
+              Flexible(
+                child: Text(
+                  text,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: fgColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],
           );
 
-    final btn = ElevatedButton(
-      onPressed: isLoading ? null : onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: bgColor,
-        foregroundColor: fgColor,
-        elevation: 0,
-        disabledBackgroundColor: bgColor.withOpacity(0.6),
-        side: borderSide,
-        shape: RoundedRectangleBorder(
+    if (bgGradient != null && onPressed != null && !isLoading) {
+      return SizedBox(
+        width: fullWidth ? double.infinity : null,
+        height: height,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(10),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: bgGradient,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(
+                  color: bgColor.withOpacity(0.22),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: content,
+              ),
+            ),
+          ),
         ),
-      ),
-      child: content,
-    );
+      );
+    }
 
     return SizedBox(
       width: fullWidth ? double.infinity : null,
       height: height,
-      child: btn,
+      child: ElevatedButton(
+        onPressed: isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: fgColor,
+          elevation: 0,
+          side: borderSide,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        child: content,
+      ),
     );
   }
 }

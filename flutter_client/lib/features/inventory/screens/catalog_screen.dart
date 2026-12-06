@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../core/widgets/approximate_badge.dart';
 import '../../../core/widgets/product_image_box.dart';
+import '../../../core/widgets/tag_factory.dart';
 import '../../../core/widgets/top_toast.dart';
 import '../../ordering_vehicles/screens/cart_screen.dart';
 import '../../ordering_vehicles/services/cart_service.dart';
@@ -11,7 +11,12 @@ import '../models/product.dart';
 import '../services/inventory_service.dart';
 
 class CatalogScreen extends StatefulWidget {
-  const CatalogScreen({super.key});
+  final VoidCallback? onOpenCart;
+
+  const CatalogScreen({
+    super.key,
+    this.onOpenCart,
+  });
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -19,15 +24,62 @@ class CatalogScreen extends StatefulWidget {
 
 class _CatalogScreenState extends State<CatalogScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  final FocusNode _searchFocusNode = FocusNode();
+
   String _searchQuery = '';
+  bool _isScrolled = false;
+  bool _searchPinnedOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_handleScroll);
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
+    final nextScrolled = offset > 24;
+    if (nextScrolled != _isScrolled) {
+      setState(() {
+        _isScrolled = nextScrolled;
+        // Fold manual search toggle when user scrolls further while input is empty
+        if (nextScrolled && _searchQuery.isEmpty && !_searchFocusNode.hasFocus) {
+          _searchPinnedOpen = false;
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
-  Color _getCategoryColor(String category) {
+  bool get _showSearchBar => !_isScrolled || _searchPinnedOpen || _searchQuery.isNotEmpty;
+
+  void _toggleSearch() {
+    setState(() {
+      if (_showSearchBar && (_isScrolled || _searchPinnedOpen)) {
+        _searchController.clear();
+        _searchQuery = '';
+        _searchPinnedOpen = false;
+        _searchFocusNode.unfocus();
+      } else {
+        _searchPinnedOpen = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _searchFocusNode.requestFocus();
+        });
+      }
+    });
+  }
+
+  Color _getCategoryTint(String category) {
     switch (category) {
       case 'Buckets & Mugs':
         return const Color(0xFFE0F2FE);
@@ -59,150 +111,203 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     final products = inventoryService.filteredProducts.where((p) {
       if (_searchQuery.isEmpty) return true;
-      return p.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          p.sku.toLowerCase().contains(_searchQuery.toLowerCase());
+      final q = _searchQuery.toLowerCase();
+      return p.name.toLowerCase().contains(q) || p.sku.toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Products',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
-            letterSpacing: -0.5,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
-            onPressed: () => inventoryService.loadProducts(),
-          ),
-        ],
-      ),
+      backgroundColor: AppTheme.backgroundLight,
       body: Stack(
         children: [
           Column(
             children: [
-              // Clean Search Bar (Blinkit style)
+              // Unified Pinned Header: Products + Search Button + Refresh Button + Category Chips
               Container(
                 color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Container(
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                    style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
-                    decoration: InputDecoration(
-                      hintText: 'Search buckets, drums, crates...',
-                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                      prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF64748B)),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.cancel, size: 18, color: Color(0xFF94A3B8)),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Products',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textMain,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: _showSearchBar ? 'Hide Search' : 'Search Products',
+                            icon: Icon(
+                              _searchPinnedOpen && _isScrolled ? Icons.close : Icons.search,
+                              color: _searchPinnedOpen || _searchQuery.isNotEmpty
+                                  ? AppTheme.brandEmerald
+                                  : const Color(0xFF475569),
+                            ),
+                            onPressed: _toggleSearch,
+                          ),
+                          IconButton(
+                            tooltip: 'Refresh Catalog',
+                            icon: const Icon(Icons.refresh, color: Color(0xFF475569)),
+                            onPressed: () => inventoryService.loadProducts(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-              ),
 
-              // Horizontal Category Filter Pills
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SizedBox(
-                  height: 34,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: inventoryService.categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, idx) {
-                      final cat = inventoryService.categories[idx];
-                      final isSelected = inventoryService.selectedCategory == cat;
-                      return GestureDetector(
-                        onTap: () => inventoryService.setCategory(cat),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF0C831F) : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected ? const Color(0xFF0C831F) : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          child: Text(
-                            cat,
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : const Color(0xFF334155),
-                              fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            ),
-                          ),
+                    // Collapsible Search Bar (folds away smoothly while scrolling down)
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOut,
+                      alignment: Alignment.topCenter,
+                      child: _showSearchBar
+                          ? Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                              child: Container(
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppTheme.borderSubtle),
+                                ),
+                                child: TextField(
+                                  controller: _searchController,
+                                  focusNode: _searchFocusNode,
+                                  onChanged: (val) => setState(() => _searchQuery = val),
+                                  style: const TextStyle(fontSize: 14, color: AppTheme.textMain),
+                                  decoration: InputDecoration(
+                                    hintText: 'Search buckets, drums, crates...',
+                                    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                                    prefixIcon: const Icon(Icons.search, size: 19, color: AppTheme.textMuted),
+                                    suffixIcon: _searchQuery.isNotEmpty
+                                        ? IconButton(
+                                            icon: const Icon(Icons.cancel, size: 18, color: Color(0xFF94A3B8)),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              setState(() => _searchQuery = '');
+                                            },
+                                          )
+                                        : null,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox(width: double.infinity, height: 0),
+                    ),
+
+                    // Category Filter Pills
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10, top: 2),
+                      child: SizedBox(
+                        height: 34,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: inventoryService.categories.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (context, idx) {
+                            final cat = inventoryService.categories[idx];
+                            final isSelected = inventoryService.selectedCategory == cat;
+                            return GestureDetector(
+                              onTap: () => inventoryService.setCategory(cat),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                decoration: BoxDecoration(
+                                  gradient: isSelected ? AppTheme.brandGradient : null,
+                                  color: isSelected ? null : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isSelected ? AppTheme.brandEmerald : AppTheme.borderSubtle,
+                                  ),
+                                ),
+                                child: Text(
+                                  cat,
+                                  style: TextStyle(
+                                    color: isSelected ? Colors.white : const Color(0xFF334155),
+                                    fontSize: 12,
+                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppTheme.borderSubtle),
+                  ],
                 ),
               ),
 
-              // Product Grid (2-Column Blinkit style)
+              // Responsive Product Grid
               Expanded(
                 child: inventoryService.isLoading
                     ? const Center(
-                        child: CircularProgressIndicator(color: Color(0xFF0C831F)),
+                        child: CircularProgressIndicator(color: AppTheme.brandEmerald),
                       )
                     : products.isEmpty
                         ? const Center(
                             child: Text(
                               'No products found matching your search.',
-                              style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+                              style: TextStyle(color: AppTheme.textMuted, fontSize: 14),
                             ),
                           )
-                        : GridView.builder(
-                            padding: EdgeInsets.fromLTRB(
-                              12,
-                              12,
-                              12,
-                              cartService.totalPackages > 0 ? 90 : 20,
-                            ),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                              childAspectRatio: 0.64,
-                            ),
-                            itemCount: products.length,
-                            itemBuilder: (context, idx) {
-                              final product = products[idx];
-                              return _buildProductCard(context, product, cartService);
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width = constraints.maxWidth;
+                              final crossAxisCount = width >= 680 ? 3 : 2;
+                              final cardWidth =
+                                  (width - 24 - (crossAxisCount - 1) * 12) / crossAxisCount;
+                              final imageHeight = (cardWidth * 0.62).clamp(92.0, 128.0);
+                              final textScale =
+                                  MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35);
+                              final detailsHeight = 104.0 * textScale;
+                              final cardExtent = imageHeight + detailsHeight;
+
+                              return GridView.builder(
+                                controller: _scrollController,
+                                padding: EdgeInsets.fromLTRB(
+                                  12,
+                                  12,
+                                  12,
+                                  cartService.totalPackages > 0 ? 86 : 20,
+                                ),
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  mainAxisExtent: cardExtent,
+                                ),
+                                itemCount: products.length,
+                                itemBuilder: (context, idx) {
+                                  final product = products[idx];
+                                  return _buildProductCard(
+                                    context,
+                                    product,
+                                    cartService,
+                                    imageHeight: imageHeight,
+                                  );
+                                },
+                              );
                             },
                           ),
               ),
             ],
           ),
 
-          // Floating Bottom Cart Bar (Blinkit / Zepto style)
+          // Floating Bottom Cart Bar
           if (cartService.totalPackages > 0)
             Positioned(
               left: 16,
@@ -215,16 +320,20 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  // 2-Column Product Card
-  Widget _buildProductCard(BuildContext context, Product product, CartService cartService) {
+  Widget _buildProductCard(
+    BuildContext context,
+    Product product,
+    CartService cartService, {
+    required double imageHeight,
+  }) {
     final qty = cartService.items[product.id]?.packages ?? 0;
-    final catColor = _getCategoryColor(product.category);
+    final catColor = _getCategoryTint(product.category);
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.borderSubtle),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.03),
@@ -236,15 +345,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Tap Area: Image + Badges (Opens Bottom Sheet Modal)
+          // Top Image Box (proportional height per device width)
           GestureDetector(
             onTap: () => _showProductDetailsModal(context, product, cartService),
             child: Container(
-              height: 110,
+              height: imageHeight,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: catColor.withOpacity(0.4),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                color: catColor.withOpacity(0.35),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
               ),
               child: Stack(
                 children: [
@@ -252,31 +361,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     child: ProductImageBox(
                       imageUrl: product.imageUrl,
                       category: product.category,
-                      iconSize: 48,
+                      iconSize: 44,
                       fit: BoxFit.cover,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
                     ),
                   ),
-                  // Cap or Made to Order badge on image
                   if (product.isMadeToOrder)
                     Positioned(
                       top: 8,
                       left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: const Color(0xFFF59E0B)),
-                        ),
-                        child: const Text(
-                          'Backorder',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFB45309),
-                          ),
-                        ),
+                      child: TagFactory.build(
+                        AppTagType.madeToOrder,
+                        customLabel: 'Backorder',
+                        compact: true,
                       ),
                     ),
                 ],
@@ -284,63 +381,61 @@ class _CatalogScreenState extends State<CatalogScreen> {
             ),
           ),
 
-          // Details Section (No text overflow!)
+          // Tight Responsive Details (Zero Middle Void)
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   GestureDetector(
                     onTap: () => _showProductDetailsModal(context, product, cartService),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Packaging unit tag
                         Text(
                           '${product.unitsPerPackage} pcs / pkg',
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
+                            color: AppTheme.textMuted,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
-                        // Title with ellipsis
                         Text(
                           product.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: AppTheme.textMain,
                             height: 1.2,
                           ),
                         ),
                       ],
                     ),
                   ),
-
-                  // Bottom Pricing & Blinkit Style ADD Button
+                  const Spacer(),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      // Price
                       Flexible(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               '₹${product.unitPrice.toStringAsFixed(0)}/pc',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 13,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F172A),
+                                color: AppTheme.textMain,
                               ),
                             ),
                             Text(
@@ -350,15 +445,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF64748B),
+                                color: AppTheme.textMuted,
                               ),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 4),
-
-                      // Blinkit ADD Button / [- qty +]
                       _buildAddButton(context, product, cartService, qty),
                     ],
                   ),
@@ -371,7 +464,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  // Blinkit / Zepto Style ADD & Quantity Stepper
   Widget _buildAddButton(
     BuildContext context,
     Product product,
@@ -394,14 +486,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFFF0FDF4),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF0C831F), width: 1.5),
+            border: Border.all(color: AppTheme.brandEmerald, width: 1.5),
           ),
           child: Text(
             'ADD',
             style: TextStyle(
               fontSize: isLarge ? 14 : 12,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF0C831F),
+              color: AppTheme.brandEmerald,
             ),
           ),
         ),
@@ -410,7 +502,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0C831F),
+        gradient: AppTheme.brandGradient,
         borderRadius: BorderRadius.circular(8),
       ),
       padding: EdgeInsets.symmetric(
@@ -420,17 +512,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Minus
           InkWell(
-            onTap: () {
-              cartService.updatePackages(product.id, qty - 1);
-            },
+            onTap: () => cartService.updatePackages(product.id, qty - 1),
             child: Padding(
               padding: EdgeInsets.all(isLarge ? 6 : 2),
               child: Icon(Icons.remove, size: isLarge ? 18 : 14, color: Colors.white),
             ),
           ),
-          // Qty
           Padding(
             padding: EdgeInsets.symmetric(horizontal: isLarge ? 12 : 6),
             child: Text(
@@ -442,11 +530,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
             ),
           ),
-          // Plus
           InkWell(
-            onTap: () {
-              cartService.updatePackages(product.id, qty + 1);
-            },
+            onTap: () => cartService.updatePackages(product.id, qty + 1),
             child: Padding(
               padding: EdgeInsets.all(isLarge ? 6 : 2),
               child: Icon(Icons.add, size: isLarge ? 18 : 14, color: Colors.white),
@@ -457,7 +542,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  // Blinkit Style Product Details Overlay (Modal Bottom Sheet)
   void _showProductDetailsModal(
     BuildContext context,
     Product product,
@@ -471,7 +555,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         return Consumer<CartService>(
           builder: (modalContext, liveCartService, child) {
             final currentQty = liveCartService.items[product.id]?.packages ?? 0;
-            final catColor = _getCategoryColor(product.category);
+            final catColor = _getCategoryTint(product.category);
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.72,
@@ -481,7 +565,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
               child: Column(
                 children: [
-                  // Drag Handle
                   Container(
                     margin: const EdgeInsets.only(top: 10, bottom: 6),
                     width: 44,
@@ -491,8 +574,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-
-                  // Header with Close
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
@@ -503,25 +584,22 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF64748B),
+                            color: AppTheme.textMuted,
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, color: Color(0xFF64748B)),
+                          icon: const Icon(Icons.close, color: AppTheme.textMuted),
                           onPressed: () => Navigator.of(ctx).pop(),
                         ),
                       ],
                     ),
                   ),
-
-                  // Modal Scrollable Content
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Large visual preview
                           Container(
                             height: 170,
                             width: double.infinity,
@@ -538,8 +616,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-
-                          // Badges Row
                           Row(
                             children: [
                               Container(
@@ -558,65 +634,49 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              if (product.isMadeToOrder)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF3C7),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'Made to Order',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFFB45309),
-                                    ),
-                                  ),
-                                ),
+                              TagFactory.build(
+                                product.isMadeToOrder
+                                    ? AppTagType.madeToOrder
+                                    : AppTagType.readyStock,
+                                compact: true,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 10),
-
-                          // Name
                           Text(
                             product.name,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
+                              color: AppTheme.textMain,
                             ),
                           ),
                           const SizedBox(height: 8),
-
-                          // Description
                           Text(
                             product.description ??
                                 'Durable virgin polymer molded for heavy duty commercial and domestic utility.',
                             style: const TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF64748B),
+                              color: AppTheme.textMuted,
                               height: 1.4,
                             ),
                           ),
                           const SizedBox(height: 16),
-
-                          // Specifications Grid
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
+                              color: AppTheme.backgroundLight,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(color: AppTheme.borderSubtle),
                             ),
                             child: Column(
                               children: [
                                 _buildSpecRow('Standard Packaging', '${product.unitsPerPackage} pieces per package'),
-                                const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                                const Divider(height: 16, color: AppTheme.borderSubtle),
                                 _buildSpecRow('Unit Price (Approx)', CurrencyFormatter.formatApprox(product.unitPrice)),
-                                const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                                const Divider(height: 16, color: AppTheme.borderSubtle),
                                 _buildSpecRow('Package Price', CurrencyFormatter.formatApprox(product.packagePrice)),
-                                const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                                const Divider(height: 16, color: AppTheme.borderSubtle),
                                 _buildSpecRow('Batch Lead Time', '${product.productionLeadDaysPerBatch} working days'),
                               ],
                             ),
@@ -626,13 +686,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       ),
                     ),
                   ),
-
-                  // Bottom Action Bar inside Modal
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                     decoration: const BoxDecoration(
                       color: Colors.white,
-                      border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                      border: Border(top: BorderSide(color: AppTheme.borderSubtle)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -642,14 +700,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           children: [
                             const Text(
                               'Package Price',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                             ),
                             Text(
                               CurrencyFormatter.formatApprox(product.packagePrice),
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F172A),
+                                color: AppTheme.textMain,
                               ),
                             ),
                           ],
@@ -679,33 +737,36 @@ class _CatalogScreenState extends State<CatalogScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
         ),
         Text(
           value,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textMain),
         ),
       ],
     );
   }
 
-  // Floating Bottom Cart Bar (Blinkit / Zepto)
   Widget _buildFloatingCartBar(BuildContext context, CartService cartService) {
     return GestureDetector(
       onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const CartScreen()),
-        );
+        if (widget.onOpenCart != null) {
+          widget.onOpenCart!();
+        } else {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const CartScreen()),
+          );
+        }
       },
       child: Container(
         height: 54,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF0C831F),
+          gradient: AppTheme.brandGradient,
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0C831F).withOpacity(0.35),
+              color: AppTheme.brandEmerald.withOpacity(0.32),
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
@@ -749,8 +810,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ],
             ),
-            Row(
-              children: const [
+            const Row(
+              children: [
                 Text(
                   'View Cart',
                   style: TextStyle(

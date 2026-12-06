@@ -35,6 +35,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -94,13 +97,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             BottomNavigationBarItem(
               icon: Badge(
                 isLabelVisible: lowStockCount > 0,
-                backgroundColor: const Color(0xFFD97706),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$lowStockCount'),
                 child: const Icon(Icons.inventory_2_outlined),
               ),
               activeIcon: Badge(
                 isLabelVisible: lowStockCount > 0,
-                backgroundColor: const Color(0xFFD97706),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$lowStockCount'),
                 child: const Icon(Icons.inventory_2),
               ),
@@ -109,13 +112,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             BottomNavigationBarItem(
               icon: Badge(
                 isLabelVisible: activeOrdersCount > 0,
-                backgroundColor: const Color(0xFF0C831F),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$activeOrdersCount'),
                 child: const Icon(Icons.receipt_long_outlined),
               ),
               activeIcon: Badge(
                 isLabelVisible: activeOrdersCount > 0,
-                backgroundColor: const Color(0xFF0C831F),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$activeOrdersCount'),
                 child: const Icon(Icons.receipt_long),
               ),
@@ -124,13 +127,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             BottomNavigationBarItem(
               icon: Badge(
                 isLabelVisible: activeDispatchCount > 0,
-                backgroundColor: const Color(0xFF0369A1),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$activeDispatchCount'),
                 child: const Icon(Icons.local_shipping_outlined),
               ),
               activeIcon: Badge(
                 isLabelVisible: activeDispatchCount > 0,
-                backgroundColor: const Color(0xFF0369A1),
+                backgroundColor: AppTheme.badgeColor,
                 label: Text('$activeDispatchCount'),
                 child: const Icon(Icons.local_shipping),
               ),

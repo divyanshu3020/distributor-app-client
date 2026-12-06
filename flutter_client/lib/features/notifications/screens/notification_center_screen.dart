@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_formatter.dart';
-import '../models/app_notification.dart';
 import '../services/notification_service.dart';
 
 class NotificationCenterScreen extends StatefulWidget {
