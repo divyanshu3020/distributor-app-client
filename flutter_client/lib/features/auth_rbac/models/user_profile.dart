@@ -7,6 +7,7 @@ class UserProfile {
   final String? businessName;
   final String? gstNumber;
   final String? address;
+  final String? avatarUrl;
   final String? fcmToken;
   final DateTime createdAt;
 
@@ -19,6 +20,7 @@ class UserProfile {
     this.businessName,
     this.gstNumber,
     this.address,
+    this.avatarUrl,
     this.fcmToken,
     required this.createdAt,
   });
@@ -50,6 +52,7 @@ class UserProfile {
       businessName: json['business_name'] as String?,
       gstNumber: json['gst_number'] as String?,
       address: json['address'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
       fcmToken: json['fcm_token'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
@@ -67,28 +70,34 @@ class UserProfile {
       'business_name': businessName,
       'gst_number': gstNumber,
       'address': address,
+      'avatar_url': avatarUrl,
       'fcm_token': fcmToken,
+      'created_at': createdAt.toIso8601String(),
     };
   }
 
   UserProfile copyWith({
+    String? email,
     String? fullName,
     String? phone,
     String? role,
     String? businessName,
     String? gstNumber,
     String? address,
+    String? avatarUrl,
+    bool clearAvatar = false,
     String? fcmToken,
   }) {
     return UserProfile(
       id: id,
-      email: email,
+      email: email ?? this.email,
       fullName: fullName ?? this.fullName,
       phone: phone ?? this.phone,
       role: role ?? this.role,
       businessName: businessName ?? this.businessName,
       gstNumber: gstNumber ?? this.gstNumber,
       address: address ?? this.address,
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
       fcmToken: fcmToken ?? this.fcmToken,
       createdAt: createdAt,
     );
