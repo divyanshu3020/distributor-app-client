@@ -1,4 +1,4 @@
-import '../../utils/pricing_calculator.dart';
+import '../../../core/utils/pricing_calculator.dart';
 
 class OrderItemSummary {
   final String productId;
